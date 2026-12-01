@@ -19,6 +19,21 @@ query observability backends through MCP. Schedulers submit recurring work throu
 | [Counterexamples](counterexamples.json) | Positive and negative contract fixtures |
 | [Lifecycle traces](lifecycle-traces.json) | Complete CloudEvent sequences for replay and ordering checks |
 
+The example factory descriptors use the raw GitHub URLs for
+[JSON Schema](https://raw.githubusercontent.com/darkfactories/sfass/main/schema.json)
+and [OpenAPI](https://raw.githubusercontent.com/darkfactories/sfass/main/openapi.json).
+OpenAPI resolves `schema.json` relative to its own location.
+
+## Validate the contracts
+
+```sh
+npm ci
+npm test
+```
+
+The validator checks the JSON Schema, OpenAPI references, examples, counterexamples
+and lifecycle traces against the files in this repository.
+
 Use [GitHub Issues](https://github.com/darkfactories/sfass/issues) to comment on the draft.
 For an interoperability issue, include the RFC section or operation and the sequence of messages
 that leads implementations to differ.

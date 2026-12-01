@@ -82,8 +82,8 @@
       "evaluation_use": false,
       "other_retention_days": 0
     },
-    "schema_url": "https://darkfab.ai/sfaas/v0.1/schema.json",
-    "openapi_url": "https://darkfab.ai/sfaas/v0.1/openapi.json",
+    "schema_url": "https://raw.githubusercontent.com/darkfactories/sfass/main/schema.json",
+    "openapi_url": "https://raw.githubusercontent.com/darkfactories/sfass/main/openapi.json",
     "measurement_profiles": [
       {
         "profile_id": "software-quality",
@@ -4217,8 +4217,8 @@
       "evaluation_use": false,
       "other_retention_days": 0
     },
-    "schema_url": "https://darkfab.ai/sfaas/v0.1/schema.json",
-    "openapi_url": "https://darkfab.ai/sfaas/v0.1/openapi.json",
+    "schema_url": "https://raw.githubusercontent.com/darkfactories/sfass/main/schema.json",
+    "openapi_url": "https://raw.githubusercontent.com/darkfactories/sfass/main/openapi.json",
     "measurement_profiles": [
       {
         "profile_id": "software-quality",
@@ -6553,8 +6553,8 @@
       "evaluation_use": false,
       "other_retention_days": 0
     },
-    "schema_url": "https://darkfab.ai/sfaas/v0.1/schema.json",
-    "openapi_url": "https://darkfab.ai/sfaas/v0.1/openapi.json",
+    "schema_url": "https://raw.githubusercontent.com/darkfactories/sfass/main/schema.json",
+    "openapi_url": "https://raw.githubusercontent.com/darkfactories/sfass/main/openapi.json",
     "measurement_profiles": [
       {
         "profile_id": "software-quality",

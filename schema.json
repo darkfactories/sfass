@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://darkfab.ai/sfaas/v0.1/schema.json",
+  "$id": "https://raw.githubusercontent.com/darkfactories/sfass/main/schema.json",
   "title": "SFaaS Protocol v0.1",
   "description": "Normative v0.1 shapes. State restoration, quiescence, profile coverage and authorization require the accompanying prose invariants; schema validity alone is not behavioral conformance.",
   "x-protocol-version": "0.1",

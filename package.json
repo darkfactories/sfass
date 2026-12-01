@@ -1,0 +1,11 @@
+{
+  "name": "sfaas-contracts",
+  "private": true,
+  "scripts": {
+    "test": "node scripts/validate-sfaas.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}
