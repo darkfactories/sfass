@@ -1,0 +1,3210 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "SFaaS Protocol",
+    "version": "0.1",
+    "description": "Draft contract. /v0 paths are relative to the discovered base_url. Discovery alone uses the origin root. Token URL and servers below are examples; obtain actual endpoints and audience from the descriptor. State and security invariants in the specification are normative. Work commands (cancel, decision, waiver, escalation answer) are guarded by their exact target or resource state rather than If-Match. Each operation lists only the status codes it can return."
+  },
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "servers": [
+    {
+      "url": "https://factory.example.com/sfaas"
+    }
+  ],
+  "paths": {
+    "/.well-known/sfaas": {
+      "get": {
+        "operationId": "discover",
+        "summary": "Discover one isolated factory at the HTTPS origin root",
+        "servers": [
+          {
+            "url": "https://factory.example.com"
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Factory descriptor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Descriptor"
+                }
+              }
+            }
+          }
+        },
+        "description": "Return the factory descriptor, including supported scopes for every available core operation. SSE and subscription operations depend on the declared event delivery options. The descriptor lists factory capabilities independently of an individual caller grant. Disclose the factory hosting and permitted model inference placements independently."
+      }
+    },
+    "/v0/bindings": {
+      "post": {
+        "operationId": "post__v0_bindings",
+        "summary": "Register a binding",
+        "x-required-scope": "bindings:write",
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Register a binding",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/BindingInput"
+              }
+            }
+          }
+        },
+        "description": "Register a source, runner, model inference, MCP or other binding. A model binding points to an inference service. An mcp binding points to an operator-approved HTTPS MCP endpoint. Bound calls remain subject to work policy. Registering kind mcp returns 409 mcp_unavailable when profiles.mcp is absent or false."
+      },
+      "get": {
+        "operationId": "get__v0_bindings",
+        "summary": "List bindings with their revisions",
+        "x-required-scope": "bindings:read",
+        "security": [
+          {
+            "oauth2": [
+              "bindings:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List bindings with their revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/BindingList"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          }
+        ]
+      }
+    },
+    "/v0/bindings/{binding_id}": {
+      "delete": {
+        "operationId": "delete__v0_bindings_binding_id",
+        "summary": "Revoke a binding and fence its use",
+        "x-required-scope": "bindings:write",
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoke a binding and fence its use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Strong revision of the command target resource."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ]
+      }
+    },
+    "/v0/policy": {
+      "get": {
+        "operationId": "get__v0_policy",
+        "summary": "Read the current policy",
+        "x-required-scope": "policy:read",
+        "security": [
+          {
+            "oauth2": [
+              "policy:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the current policy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Policy"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Strong revision of the command target resource."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "put__v0_policy",
+        "summary": "Publish a policy version",
+        "x-required-scope": "policy:write",
+        "security": [
+          {
+            "oauth2": [
+              "policy:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Publish a policy version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Strong revision of the command target resource."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/PolicyInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/work": {
+      "post": {
+        "operationId": "post__v0_work",
+        "summary": "Durably receive a work item",
+        "x-required-scope": "work:write",
+        "security": [
+          {
+            "oauth2": [
+              "work:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Durably receive a work item",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error422Repair"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/WorkInput"
+              }
+            }
+          }
+        },
+        "description": "Intake under current policy. Validate optional repair_of before durable intake. Malformed input returns 400. A subject outside the caller's read authorization returns 403. A well-formed but unknown or ineligible subject within the authorized namespace, or a source binding mismatch, returns 422 invalid_repair_subject. These failures create no work item or work events. Valid intake returns 201 and a separate work ID, receipt time and authorized budget. A scheduler can submit normal work from an authorized client. Use a distinct Idempotency-Key per scheduled occurrence and reuse it for retries."
+      }
+    },
+    "/v0/work/{work_id}": {
+      "get": {
+        "operationId": "get__v0_work_work_id",
+        "summary": "Read the current work projection",
+        "x-required-scope": "work:read",
+        "security": [
+          {
+            "oauth2": [
+              "work:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the current work projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/WorkResponse"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Strong revision of the command target resource."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "work_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ]
+      }
+    },
+    "/v0/work/{work_id}/cancel": {
+      "post": {
+        "operationId": "post__v0_work_work_id_cancel",
+        "summary": "Cancel work and fence new effects",
+        "x-required-scope": "work:write",
+        "security": [
+          {
+            "oauth2": [
+              "work:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancel work and fence new effects",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Work revision after the command. Informational: these commands are guarded by their exact target or resource state, not If-Match."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "work_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/CancelInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/work/{work_id}/decision": {
+      "post": {
+        "operationId": "post__v0_work_work_id_decision",
+        "summary": "Record a verified human decision",
+        "x-required-scope": "decisions:write",
+        "security": [
+          {
+            "oauth2": [
+              "decisions:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Record a verified human decision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Work revision after the command. Informational: these commands are guarded by their exact target or resource state, not If-Match."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "work_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/DecisionInput"
+              }
+            }
+          }
+        },
+        "description": "Approve or reject an individual human gate, or explicitly accept delivered work. For a human acceptance, append work.accepted and a verified human.touch naming that acceptance_id and sharing the command ID in one transaction. A gate approval does not grant acceptance. Reject acceptance of a closed target with 409."
+      }
+    },
+    "/v0/escalations/{escalation_id}/answer": {
+      "post": {
+        "operationId": "post__v0_escalations_escalation_id_answer",
+        "summary": "Answer an open escalation",
+        "x-required-scope": "decisions:write",
+        "security": [
+          {
+            "oauth2": [
+              "decisions:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Answer an open escalation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Work revision after the command. Informational: these commands are guarded by their exact target or resource state, not If-Match."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "escalation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/AnswerInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/jobs/{job_id}/started": {
+      "post": {
+        "operationId": "post__v0_jobs_job_id_started",
+        "summary": "Acknowledge an assigned job",
+        "x-required-scope": "jobs:report",
+        "security": [
+          {
+            "oauth2": [
+              "jobs:report"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledge an assigned job",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/JobStartedInput"
+              }
+            }
+          }
+        },
+        "description": "Report the assigned attempt and execution head; mismatches return 409. Serialize a new acknowledgement with applicable halt barriers and return 409 when fenced. Once job.started commits, the authorization is in flight even before process launch. Idempotent replay of its receipt grants no additional execution."
+      }
+    },
+    "/v0/jobs/{job_id}/result": {
+      "post": {
+        "operationId": "post__v0_jobs_job_id_result",
+        "summary": "Report an assigned job result",
+        "x-required-scope": "jobs:report",
+        "security": [
+          {
+            "oauth2": [
+              "jobs:report"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Report an assigned job result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/JobResultInput"
+              }
+            }
+          }
+        },
+        "description": "Report the assigned job attempt and the requested execution commit. The input head_sha must match the request and its evidence target head. A mismatch returns 409 without a start or authoritative result event. Late terminal results follow the observation rules."
+      }
+    },
+    "/v0/deliveries/{delivery_id}/observation": {
+      "post": {
+        "operationId": "post__v0_deliveries_delivery_id_observation",
+        "summary": "Report an external merge, closure or head update",
+        "x-required-scope": "deliveries:report",
+        "security": [
+          {
+            "oauth2": [
+              "deliveries:report"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Report an external merge or closure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "delivery_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/DeliveryObservationInput"
+              }
+            }
+          }
+        },
+        "description": "Report an external source observation. A verified merge of a retained historical revision is valid when its observed_at precedes the source update that superseded it. The merge pins acceptance_id_at_merge and the measurement plan without rewinding the latest head. Unknown revisions, mismatched heads, inconsistent source ordering and conflicting merges return 409. Identical repeated observations do not emit another event. Verify an unmerged closure against the latest known head. It is final; closing the delivered candidate atomically fails the work with reason delivery_closed. An existing acceptance remains immutable. Conflicting observations for a closed delivery return 409."
+      }
+    },
+    "/v0/signals": {
+      "post": {
+        "operationId": "post__v0_signals",
+        "summary": "Record downstream evidence",
+        "x-required-scope": "signals:write",
+        "security": [
+          {
+            "oauth2": [
+              "signals:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Record downstream evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SignalInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/signals/{signal_id}/attribution": {
+      "post": {
+        "operationId": "post__v0_signals_signal_id_attribution",
+        "summary": "Confirm, dismiss or correct attribution",
+        "x-required-scope": "signals:attribute",
+        "security": [
+          {
+            "oauth2": [
+              "signals:attribute"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirm, dismiss or correct attribution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Strong revision of the command target resource."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "signal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/AttributionInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/observations": {
+      "post": {
+        "operationId": "post__v0_observations",
+        "summary": "Report observation coverage",
+        "x-required-scope": "signals:write",
+        "security": [
+          {
+            "oauth2": [
+              "signals:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Report observation coverage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/CoverageInput"
+              }
+            }
+          }
+        },
+        "description": "Record coverage from the authenticated observer. Supersession must reference an existing unsuperseded report from the same principal, profile, exact scope and interval; status and evidence may change. Conflicts return 409. For a metric report, only principals named in the cohort’s pinned measurement plan can establish coverage."
+      }
+    },
+    "/v0/control/halt": {
+      "post": {
+        "operationId": "post__v0_control_halt",
+        "summary": "Establish a halt barrier",
+        "x-required-scope": "control:write",
+        "security": [
+          {
+            "oauth2": [
+              "control:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Establish a halt barrier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/HaltInput"
+              }
+            }
+          }
+        },
+        "description": "Fence new scoped tool starts and runner acknowledgements. Cancel outstanding jobs and retain all previously acknowledged runner authorizations as unresolved until evidence shows they cannot start or continue."
+      }
+    },
+    "/v0/control/resume": {
+      "post": {
+        "operationId": "post__v0_control_resume",
+        "summary": "Remove a completed halt barrier",
+        "x-required-scope": "control:write",
+        "security": [
+          {
+            "oauth2": [
+              "control:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remove a completed halt barrier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/ResumeInput"
+              }
+            }
+          }
+        },
+        "description": "Remove only the specified completed barrier. Return 409 if it has not completed. Resume cannot reauthorize a previous job."
+      }
+    },
+    "/v0/events": {
+      "get": {
+        "operationId": "get__v0_events",
+        "summary": "Replay the durable event log",
+        "x-required-scope": "events:read",
+        "security": [
+          {
+            "oauth2": [
+              "events:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replay the durable event log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/EventPage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Counter"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100
+            }
+          }
+        ]
+      }
+    },
+    "/v0/events/stream": {
+      "get": {
+        "operationId": "get__v0_events_stream",
+        "summary": "Replay then follow events over SSE",
+        "x-required-scope": "events:read",
+        "security": [
+          {
+            "oauth2": [
+              "events:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replay then follow events over SSE",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "description": "Each event: id is sequence; event is the literal message; data is one structured CloudEvent JSON. Comment heartbeat at least every 30 seconds. Replay after cursor before following live events."
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/Counter"
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "schema": {
+              "$ref": "schema.json#/$defs/Counter"
+            }
+          }
+        ]
+      }
+    },
+    "/v0/snapshot": {
+      "get": {
+        "operationId": "get__v0_snapshot",
+        "summary": "Read immutable recovery snapshot pages",
+        "x-required-scope": "events:read",
+        "security": [
+          {
+            "oauth2": [
+              "events:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read immutable recovery snapshot pages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SnapshotPage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "snapshot_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 100
+            }
+          }
+        ]
+      }
+    },
+    "/v0/subscriptions": {
+      "post": {
+        "operationId": "post__v0_subscriptions",
+        "summary": "Register a signed webhook subscription",
+        "x-required-scope": "subscriptions:write",
+        "security": [
+          {
+            "oauth2": [
+              "subscriptions:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Register a signed webhook subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SubscriptionInput"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "get__v0_subscriptions",
+        "summary": "List subscriptions with their revisions",
+        "x-required-scope": "subscriptions:read",
+        "security": [
+          {
+            "oauth2": [
+              "subscriptions:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List subscriptions with their revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SubscriptionList"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          }
+        ]
+      }
+    },
+    "/v0/subscriptions/{subscription_id}": {
+      "delete": {
+        "operationId": "delete__v0_subscriptions_subscription_id",
+        "summary": "Remove a webhook subscription",
+        "x-required-scope": "subscriptions:write",
+        "security": [
+          {
+            "oauth2": [
+              "subscriptions:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remove a webhook subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Strong revision of the command target resource."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "subscription_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ]
+      }
+    },
+    "/v0/signals/{signal_id}": {
+      "get": {
+        "operationId": "get_v0_signals_signal_id",
+        "summary": "Read the current signal attribution",
+        "x-required-scope": "signals:read",
+        "security": [
+          {
+            "oauth2": [
+              "signals:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the current signal attribution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Attribution"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Current attribution revision; initially \"0\"."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "signal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ]
+      }
+    },
+    "/v0/work/{work_id}/waiver": {
+      "post": {
+        "operationId": "post__v0_work_work_id_waiver",
+        "summary": "Waive a declared waivable gate as a verified human",
+        "x-required-scope": "waivers:write",
+        "security": [
+          {
+            "oauth2": [
+              "waivers:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Waive a declared waivable gate as a verified human",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/CommandReceipt"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Work revision after the command. Informational: these commands are guarded by their exact target or resource state, not If-Match."
+              },
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "work_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/WaiverInput"
+              }
+            }
+          }
+        },
+        "description": "A verified human may waive a pending gate, or a failed non-human gate only when both the pinned policy and effective plan explicitly permit waivable_after_failure. An absent flag means false. Unauthorized waiver returns 403; stale target or invalid state returns 409."
+      }
+    },
+    "/v0/control/halts/{operation_id}": {
+      "get": {
+        "operationId": "get__v0_control_halts_operation_id",
+        "summary": "Read one halt operation and its outstanding effects",
+        "x-required-scope": "events:read",
+        "security": [
+          {
+            "oauth2": [
+              "events:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one halt operation and its outstanding effects",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/HaltState"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "operation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ]
+      }
+    },
+    "/v0/deliveries/{delivery_id}": {
+      "get": {
+        "operationId": "get__v0_deliveries_delivery_id",
+        "summary": "Read one delivery and its latest revision",
+        "x-required-scope": "work:read",
+        "security": [
+          {
+            "oauth2": [
+              "work:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one delivery and its latest revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/DeliveryState"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "delivery_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ]
+      }
+    },
+    "/v0/acceptances/{acceptance_id}": {
+      "get": {
+        "operationId": "get__v0_acceptances_acceptance_id",
+        "summary": "Read one immutable acceptance",
+        "x-required-scope": "work:read",
+        "security": [
+          {
+            "oauth2": [
+              "work:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one immutable acceptance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Acceptance"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "acceptance_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "oauth2": {
+        "type": "oauth2",
+        "description": "Use the discovered issuer, token_url and audience; authorize each scope and resource independently.",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "https://auth.example.com/token",
+            "scopes": {
+              "events:read": "Replay, snapshots and live events",
+              "work:read": "Read one work item",
+              "work:write": "Submit and cancel work",
+              "decisions:write": "Verified human gate and acceptance decisions",
+              "bindings:write": "Register or revoke bindings",
+              "policy:read": "Read policy",
+              "policy:write": "Replace policy",
+              "jobs:report": "Report only assigned jobs",
+              "deliveries:report": "Report external source observations",
+              "signals:write": "Report downstream evidence and coverage",
+              "signals:attribute": "Confirm, dismiss or correct attribution",
+              "control:write": "Halt and resume",
+              "subscriptions:write": "Manage event subscriptions",
+              "waivers:write": "Waive a waivable gate as a verified human; not implied by decisions:write",
+              "bindings:read": "List bindings and their revisions",
+              "subscriptions:read": "List event subscriptions and their revisions",
+              "signals:read": "Read signals the principal submitted or is assigned to attribute"
+            }
+          }
+        }
+      },
+      "mtls": {
+        "type": "mutualTLS",
+        "description": "Map the verified certificate to the same scopes and resource assignments as OAuth. x-required-scope remains mandatory."
+      }
+    },
+    "responses": {
+      "Error400": {
+        "description": "Invalid request",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "Unauthenticated",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        }
+      },
+      "Error403": {
+        "description": "Forbidden",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "Resource not found",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        }
+      },
+      "Error406": {
+        "description": "Unsupported protocol version",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        }
+      },
+      "Error409": {
+        "description": "Conflict",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Seconds before retry; required for request_in_progress, rate_limited or capacity."
+          }
+        }
+      },
+      "Error410": {
+        "description": "Expired cursor or snapshot (replay and snapshot reads only)",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        }
+      },
+      "Error412": {
+        "description": "Stale revision",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        }
+      },
+      "Error413": {
+        "description": "Payload too large",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        }
+      },
+      "Error428": {
+        "description": "Missing precondition",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        }
+      },
+      "Error429": {
+        "description": "Rate limited",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Seconds before retry; required for request_in_progress, rate_limited or capacity."
+          }
+        }
+      },
+      "Error500": {
+        "description": "Internal error",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        }
+      },
+      "Error503": {
+        "description": "Capacity or temporary unavailability",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "Seconds before retry; required for request_in_progress, rate_limited or capacity."
+          }
+        }
+      },
+      "Error422Repair": {
+        "description": "Invalid repair subject. No work item is created.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/InvalidRepairProblem"
+            }
+          }
+        }
+      }
+    },
+    "parameters": {
+      "HumanContext": {
+        "name": "SFaaS-Human-Context",
+        "in": "header",
+        "required": false,
+        "description": "Optional JSON human context for human-initiated mutations that have no body context. Supply either this header or body human_context, never both. Verify the trusted gateway attestation; a claimed subject grants no authority.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/HumanContext"
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "factoryEvent": {
+      "post": {
+        "summary": "Signed event delivery to a registered HTTPS callback",
+        "description": "HTTPS POST. HMAC-SHA256 with >=32 secret bytes. Signature is v1= plus lowercase hex over Delivery-ID + newline + Timestamp + newline + Key-ID + newline + Subscription-ID + newline + exact body bytes. Require timestamp within 300 seconds, remember delivery IDs 600 seconds. See specification section 5.3 for retry and suspension rules.",
+        "parameters": [
+          {
+            "name": "SFaaS-Delivery-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,128}$"
+            }
+          },
+          {
+            "name": "SFaaS-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,12}$"
+            }
+          },
+          {
+            "name": "SFaaS-Key-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            }
+          },
+          {
+            "name": "SFaaS-Subscription-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+            }
+          },
+          {
+            "name": "SFaaS-Signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^v1=[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/cloudevents+json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/Event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Durably acknowledged"
+          },
+          "410": {
+            "description": "Permanently stop this subscription"
+          },
+          "503": {
+            "description": "Retry later"
+          }
+        }
+      }
+    }
+  }
+}

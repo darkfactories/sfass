@@ -1,0 +1,2213 @@
+[
+  {
+    "name": "complete snapshot retains additional intake gate",
+    "schema": "SnapshotPage",
+    "fixture": "snapshot",
+    "valid": true,
+    "changes": [],
+    "check": "snapshot"
+  },
+  {
+    "name": "another gate plan remains distinguishable",
+    "schema": "SnapshotPage",
+    "fixture": "snapshot_other_plan",
+    "valid": true,
+    "changes": [],
+    "check": "snapshot"
+  },
+  {
+    "name": "lossy snapshot without classification is rejected",
+    "schema": "SnapshotPage",
+    "fixture": "snapshot",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "work_items",
+          0,
+          "classification"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "snapshot cannot silently discard current target field",
+    "schema": "SnapshotPage",
+    "fixture": "snapshot",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "work_items",
+          0,
+          "current_target"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "classified state cannot forget its classification",
+    "schema": "WorkStateSnapshot",
+    "fixture": "snapshot/work_items/0",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "classification"
+        ],
+        "value": null
+      }
+    ]
+  },
+  {
+    "name": "quiescing old writer remains visible",
+    "schema": "WorkStateSnapshot",
+    "fixture": "quiescing_work",
+    "valid": true,
+    "changes": [],
+    "check": "snapshot"
+  },
+  {
+    "name": "terminal run cannot hide an unknown remote write",
+    "schema": "WorkStateSnapshot",
+    "fixture": "quiescent_work",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "effects"
+        ],
+        "value": [
+          {
+            "effect_id": "effect_1",
+            "status": "unknown",
+            "target_ref": "https://source.example.com/repo/branch",
+            "run_id": "run_1",
+            "step_id": "step_1"
+          }
+        ]
+      }
+    ],
+    "check": "snapshot"
+  },
+  {
+    "name": "confirmed predecessor permits next run",
+    "schema": "Event",
+    "fixture": "run_start",
+    "valid": true,
+    "changes": [],
+    "check": "successor",
+    "context": "quiescent_work"
+  },
+  {
+    "name": "unknown predecessor proof cannot authorize next run",
+    "schema": "Event",
+    "fixture": "run_start",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "predecessor",
+          "quiescence"
+        ],
+        "value": "unknown"
+      }
+    ]
+  },
+  {
+    "name": "replacement cannot start while old run is still quiescing",
+    "schema": "Event",
+    "fixture": "run_start",
+    "valid": false,
+    "changes": [],
+    "check": "successor",
+    "context": "quiescing_work"
+  },
+  {
+    "name": "attempt two cannot omit predecessor proof",
+    "schema": "Event",
+    "fixture": "run_start",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "predecessor"
+        ],
+        "value": null
+      }
+    ]
+  },
+  {
+    "name": "interrupted snapshot cannot keep an open step",
+    "schema": "WorkStateSnapshot",
+    "fixture": "quiescent_work",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "runs",
+          0,
+          "steps",
+          0,
+          "status"
+        ],
+        "value": "running"
+      }
+    ]
+  },
+  {
+    "name": "work halt identifies its work",
+    "schema": "HaltState",
+    "fixture": "halt",
+    "valid": true,
+    "changes": []
+  },
+  {
+    "name": "work halt snapshot without work ID is rejected",
+    "schema": "HaltState",
+    "fixture": "halt",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "work_id"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "factory halt cannot also target a work",
+    "schema": "HaltState",
+    "fixture": "halt",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "scope"
+        ],
+        "value": "factory"
+      }
+    ]
+  },
+  {
+    "name": "confirmed halt cannot retain unknown effects",
+    "schema": "HaltState",
+    "fixture": "halt",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "remaining_effect_ids"
+        ],
+        "value": [
+          "effect_1"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "work halt event requires its data identifier",
+    "schema": "Event",
+    "fixture": "halt_requested",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "work_id"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "work halt event requires its envelope identifier",
+    "schema": "Event",
+    "fixture": "halt_requested",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "workid"
+        ],
+        "remove": true
+      },
+      {
+        "path": [
+          "workrevision"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "headline report pins measurement plan",
+    "schema": "MetricReport",
+    "fixture": "metric_report",
+    "valid": true,
+    "changes": [],
+    "check": "metric"
+  },
+  {
+    "name": "headline report without profile is rejected",
+    "schema": "MetricReport",
+    "fixture": "metric_report",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "measurement_plan"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "standard profile cannot silently watch only reverts",
+    "schema": "MetricReport",
+    "fixture": "metric_report",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "measurement_plan",
+          "profile",
+          "required_signal_kinds"
+        ],
+        "value": [
+          "revert"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "partial coverage cannot be presented as zero escapes",
+    "schema": "MetricReport",
+    "fixture": "metric_report",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "coverage"
+        ],
+        "value": "partial"
+      },
+      {
+        "path": [
+          "escape_rate"
+        ],
+        "value": 0
+      }
+    ]
+  },
+  {
+    "name": "a named observer missing incidents cannot establish complete coverage",
+    "schema": "MetricReport",
+    "fixture": "metric_report",
+    "valid": false,
+    "changes": [],
+    "check": "metric",
+    "context": "coverage_events",
+    "context_changes": [
+      {
+        "path": [
+          0,
+          "data",
+          "kinds"
+        ],
+        "value": [
+          "revert"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "profile-free coverage statement is rejected",
+    "schema": "CoverageInput",
+    "fixture": "coverage",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "profile_id"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "late repair receives a separate work budget",
+    "schema": "WorkInput",
+    "fixture": "repair_work",
+    "valid": true,
+    "changes": [],
+    "check": "repair"
+  },
+  {
+    "name": "repair cannot pretend to be unclassified upkeep",
+    "schema": "WorkInput",
+    "fixture": "repair_work",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "unit_class"
+        ],
+        "value": "U0"
+      }
+    ]
+  },
+  {
+    "name": "repair cannot inject a reset original received_at",
+    "schema": "WorkInput",
+    "fixture": "repair_work",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "received_at"
+        ],
+        "value": "2026-12-11T09:00:00Z"
+      }
+    ]
+  },
+  {
+    "name": "verified explicit waiver is well formed",
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "valid": true,
+    "changes": [],
+    "check": "waiver",
+    "context": "classification"
+  },
+  {
+    "name": "waiver must explain its reason",
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "reason"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "waiver must carry evidence",
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "evidence_ref"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "waiver cannot spoof human involvement",
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "human_context"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "non-waivable gate cannot be bypassed",
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "gate_id"
+        ],
+        "value": "security-review"
+      }
+    ],
+    "check": "waiver",
+    "context": "classification"
+  },
+  {
+    "name": "generic decision endpoint cannot waive a gate",
+    "schema": "DecisionInput",
+    "fixture": "waiver",
+    "valid": false,
+    "changes": []
+  },
+  {
+    "name": "waiver event preserves reason and verified human",
+    "schema": "Event",
+    "fixture": "waived_gate",
+    "valid": true,
+    "changes": []
+  },
+  {
+    "name": "waived result cannot omit its reason",
+    "schema": "Event",
+    "fixture": "waived_gate",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "reason"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "policy rule cannot silently waive a gate",
+    "schema": "Event",
+    "fixture": "waived_gate",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "decided_by"
+        ],
+        "value": "policy:auto"
+      }
+    ]
+  },
+  {
+    "name": "delivered work preserves its candidate target",
+    "schema": "WorkStateSnapshot",
+    "fixture": "delivered_work",
+    "valid": true,
+    "changes": [],
+    "check": "snapshot"
+  },
+  {
+    "name": "delivered work cannot forget its current candidate",
+    "schema": "WorkStateSnapshot",
+    "fixture": "delivered_work",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "current_target"
+        ],
+        "value": null
+      }
+    ]
+  },
+  {
+    "name": "decisions permission alone cannot waive a gate",
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "valid": false,
+    "changes": [],
+    "check": "waiver",
+    "context": "classification",
+    "granted_scopes": [
+      "decisions:write"
+    ]
+  },
+  {
+    "name": "incomplete halt must enumerate outstanding effects",
+    "schema": "HaltState",
+    "fixture": "halt",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "status"
+        ],
+        "value": "incomplete"
+      }
+    ]
+  },
+  {
+    "name": "approval target must identify the exact gate plan",
+    "schema": "DecisionInput",
+    "fixture": "decision",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "target",
+          "plan_revision"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "waiver cannot reuse an obsolete gate plan",
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "target",
+          "plan_revision"
+        ],
+        "value": "1"
+      }
+    ],
+    "check": "waiver",
+    "context": "classification"
+  },
+  {
+    "name": "invalidated waived tests gate does not invent a passed job",
+    "schema": "GateState",
+    "fixture": "invalidated_waived_gate",
+    "valid": true,
+    "changes": []
+  },
+  {
+    "name": "invalidated gate retains its previous verdict",
+    "schema": "GateState",
+    "fixture": "invalidated_waived_gate",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "previous_verdict"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "changes": [],
+    "check": "waiver",
+    "context": "classification",
+    "name": "failed verdict cannot be waived by default",
+    "valid": false,
+    "gate_verdict": "fail"
+  },
+  {
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "changes": [],
+    "check": "waiver",
+    "context": "classification",
+    "name": "failed verdict is waivable only when the gate allows it",
+    "valid": true,
+    "gate_verdict": "fail",
+    "context_changes": [
+      {
+        "path": [
+          "required_gates",
+          0,
+          "waivable_after_failure"
+        ],
+        "value": true
+      }
+    ],
+    "policy_changes": [
+      {
+        "path": [
+          "required_gates",
+          0,
+          "waivable_after_failure"
+        ],
+        "value": true
+      }
+    ]
+  },
+  {
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "changes": [],
+    "check": "waiver",
+    "context": "classification",
+    "name": "a passed verdict needs no waiver",
+    "valid": false,
+    "gate_verdict": "pass"
+  },
+  {
+    "name": "late acceptance cannot erase an unaccepted merge",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": true,
+    "changes": [],
+    "check": "merge_accounting",
+    "context": "merge_context"
+  },
+  {
+    "name": "late acceptance cannot move the merged revision into the denominator",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "mature_count"
+        ],
+        "value": 1
+      },
+      {
+        "path": [
+          "denominator"
+        ],
+        "value": 1
+      },
+      {
+        "path": [
+          "escape_rate"
+        ],
+        "value": 0
+      },
+      {
+        "path": [
+          "status"
+        ],
+        "value": "final"
+      },
+      {
+        "path": [
+          "unaccepted_merged_count"
+        ],
+        "value": 0
+      },
+      {
+        "path": [
+          "unaccepted_merge_refs"
+        ],
+        "value": []
+      }
+    ],
+    "check": "merge_accounting",
+    "context": "merge_context"
+  },
+  {
+    "name": "snapshot cannot expand failed gate waiver beyond policy",
+    "schema": "WorkStateSnapshot",
+    "fixture": "weakened_policy_work",
+    "valid": false,
+    "changes": [],
+    "check": "snapshot"
+  },
+  {
+    "name": "an overlapping unknown report invalidates complete coverage",
+    "schema": "MetricReport",
+    "fixture": "metric_report",
+    "valid": false,
+    "changes": [],
+    "check": "metric",
+    "context": "coverage_with_gap"
+  },
+  {
+    "name": "an explicit matching correction restores coverage",
+    "schema": "MetricReport",
+    "fixture": "metric_report",
+    "valid": true,
+    "changes": [],
+    "check": "metric",
+    "context": "coverage_corrected"
+  },
+  {
+    "name": "a correction by another observer cannot erase the gap",
+    "schema": "MetricReport",
+    "fixture": "metric_report",
+    "valid": false,
+    "changes": [],
+    "check": "metric",
+    "context": "coverage_corrected",
+    "context_changes": [
+      {
+        "path": [
+          4,
+          "principal"
+        ],
+        "value": "client:other"
+      }
+    ]
+  },
+  {
+    "name": "repair can target an unaccepted merged revision",
+    "schema": "WorkInput",
+    "fixture": "repair_unaccepted_work",
+    "valid": true,
+    "changes": [],
+    "check": "repair"
+  },
+  {
+    "name": "repair subject cannot name acceptance and unaccepted revision together",
+    "schema": "WorkInput",
+    "fixture": "repair_unaccepted_work",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "repair_of",
+          "acceptance_id"
+        ],
+        "value": "acc_4812_1"
+      }
+    ]
+  },
+  {
+    "name": "repair subject cannot be empty",
+    "schema": "WorkInput",
+    "fixture": "repair_unaccepted_work",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "repair_of"
+        ],
+        "value": {}
+      }
+    ]
+  },
+  {
+    "name": "timeout explicitly preserves unknown execution",
+    "schema": "Event",
+    "fixture": "job_timeout",
+    "valid": true,
+    "changes": []
+  },
+  {
+    "name": "a finished runner error explicitly proves quiescence",
+    "schema": "Event",
+    "fixture": "job_runner_error",
+    "valid": true,
+    "changes": []
+  },
+  {
+    "name": "job completion cannot omit execution status",
+    "schema": "Event",
+    "fixture": "job_timeout",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "execution_status"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "timeout cannot pretend execution is quiescent",
+    "schema": "Event",
+    "fixture": "job_timeout",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "execution_status"
+        ],
+        "value": "quiescent"
+      }
+    ]
+  },
+  {
+    "name": "absent policy failure-waiver permission also means false",
+    "fixture": "weakened_policy_work",
+    "schema": "WorkStateSnapshot",
+    "valid": false,
+    "check": "snapshot",
+    "changes": [
+      {
+        "path": [
+          "runs",
+          1,
+          "policy",
+          "rules",
+          "classes",
+          "U1",
+          "required_gates",
+          0,
+          "waivable_after_failure"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "coverage for another repository cannot complete a cohort",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_events",
+    "context_changes": [
+      {
+        "path": [
+          0,
+          "data",
+          "source_binding_id"
+        ],
+        "value": "bnd_other"
+      }
+    ]
+  },
+  {
+    "name": "coverage for another unit class cannot complete a cohort",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_events",
+    "context_changes": [
+      {
+        "path": [
+          0,
+          "data",
+          "unit_classes"
+        ],
+        "value": [
+          "U2"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "coverage for another profile version cannot complete a cohort",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_events",
+    "context_changes": [
+      {
+        "path": [
+          0,
+          "data",
+          "profile_version"
+        ],
+        "value": "2"
+      }
+    ]
+  },
+  {
+    "name": "adjacent complete intervals establish continuous coverage",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "metric",
+    "context": "coverage_split"
+  },
+  {
+    "name": "a real interval gap cannot be hidden by complete fragments",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_split",
+    "context_changes": [
+      {
+        "path": [
+          3,
+          "data",
+          "from"
+        ],
+        "value": "2026-10-16T00:00:00Z"
+      }
+    ]
+  },
+  {
+    "name": "overlapping partial report defeats complete coverage",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_with_gap",
+    "context_changes": [
+      {
+        "path": [
+          3,
+          "data",
+          "status"
+        ],
+        "value": "partial"
+      }
+    ]
+  },
+  {
+    "name": "unknown report outside follow-up does not erase complete coverage",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "metric",
+    "context": "coverage_with_gap",
+    "context_changes": [
+      {
+        "path": [
+          3,
+          "data",
+          "from"
+        ],
+        "value": "2026-11-02T00:00:00Z"
+      },
+      {
+        "path": [
+          3,
+          "data",
+          "through"
+        ],
+        "value": "2026-11-03T00:00:00Z"
+      }
+    ]
+  },
+  {
+    "name": "coverage correction rejects binding changes",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_corrected",
+    "context_changes": [
+      {
+        "path": [
+          4,
+          "data",
+          "source_binding_id"
+        ],
+        "value": "bnd_other"
+      }
+    ]
+  },
+  {
+    "name": "coverage correction rejects interval changes",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_corrected",
+    "context_changes": [
+      {
+        "path": [
+          4,
+          "data",
+          "through"
+        ],
+        "value": "2026-11-03T00:00:00Z"
+      }
+    ]
+  },
+  {
+    "name": "coverage correction rejects missing predecessor changes",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_corrected",
+    "context_changes": [
+      {
+        "path": [
+          4,
+          "data",
+          "supersedes_observation_id"
+        ],
+        "value": "obs_missing"
+      }
+    ]
+  },
+  {
+    "name": "coverage corrections may form a linear explicit chain",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "metric",
+    "context": "coverage_correction_chain"
+  },
+  {
+    "name": "coverage corrections cannot branch off an already superseded report",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_correction_chain",
+    "context_changes": [
+      {
+        "path": [
+          5,
+          "data",
+          "supersedes_observation_id"
+        ],
+        "value": "obs_gap"
+      }
+    ]
+  },
+  {
+    "name": "coverage correction cannot reference itself",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_corrected",
+    "context_changes": [
+      {
+        "path": [
+          4,
+          "data",
+          "supersedes_observation_id"
+        ],
+        "value": "obs_corrected"
+      }
+    ]
+  },
+  {
+    "name": "delayed first merge preserves an escape naming later acceptance",
+    "fixture": "unaccepted_metric_report",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "merge_context_acceptance_subject"
+  },
+  {
+    "name": "post-start cancellation cannot claim quiescence without proof",
+    "fixture": "job_cancelled_running",
+    "schema": "Event",
+    "valid": true
+  },
+  {
+    "name": "post-start cancellation cannot invent a not-started execution",
+    "fixture": "job_cancelled_running",
+    "schema": "Event",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "execution_status"
+        ],
+        "value": "not_started"
+      }
+    ]
+  },
+  {
+    "name": "waiver rejects plan-expanded false pinned failure permission",
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "valid": false,
+    "check": "waiver",
+    "context": "classification",
+    "gate_verdict": "fail",
+    "context_changes": [
+      {
+        "path": [
+          "required_gates",
+          0,
+          "waivable_after_failure"
+        ],
+        "value": true
+      }
+    ],
+    "policy_changes": [
+      {
+        "path": [
+          "required_gates",
+          0,
+          "waivable_after_failure"
+        ],
+        "value": false
+      }
+    ]
+  },
+  {
+    "name": "waiver rejects plan-expanded absent pinned failure permission",
+    "schema": "WaiverInput",
+    "fixture": "waiver",
+    "valid": false,
+    "check": "waiver",
+    "context": "classification",
+    "gate_verdict": "fail",
+    "context_changes": [
+      {
+        "path": [
+          "required_gates",
+          0,
+          "waivable_after_failure"
+        ],
+        "value": true
+      }
+    ],
+    "policy_changes": []
+  },
+  {
+    "name": "invalid repair returns a typed 422 problem",
+    "fixture": "invalid_repair_exchange/response/body",
+    "schema": "InvalidRepairProblem",
+    "valid": true,
+    "check": "repair_http",
+    "context": "invalid_repair_exchange"
+  },
+  {
+    "name": "wrong problem code cannot describe a semantic repair rejection",
+    "fixture": "invalid_repair_exchange/response/body",
+    "schema": "InvalidRepairProblem",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "code"
+        ],
+        "value": "invalid_request"
+      }
+    ]
+  },
+  {
+    "name": "repair cannot reference a revision with no unaccepted first merge",
+    "fixture": "invalid_repair_exchange/request",
+    "schema": "WorkInput",
+    "valid": false,
+    "check": "repair"
+  },
+  {
+    "name": "latest observed revision can differ from immutable first merge",
+    "fixture": "historical_merge/delivery_state",
+    "schema": "DeliveryState",
+    "valid": true
+  },
+  {
+    "name": "source update must carry the time at source",
+    "fixture": "historical_merge/update_event",
+    "schema": "Event",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "observed_at"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "evidence recorded after the cutoff cannot establish coverage",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_events",
+    "context_changes": [
+      {
+        "path": [
+          0,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:01Z"
+      }
+    ],
+    "expected_error": "Missing complete"
+  },
+  {
+    "name": "coverage evidence committed at cutoff is included",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "metric",
+    "context": "coverage_events",
+    "context_changes": [
+      {
+        "path": [
+          0,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:00Z"
+      }
+    ]
+  },
+  {
+    "name": "correction recorded after cutoff cannot erase earlier gap",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_corrected",
+    "context_changes": [
+      {
+        "path": [
+          4,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:01Z"
+      }
+    ],
+    "expected_error": "Uncorrected"
+  },
+  {
+    "name": "late unknown coverage does not change an earlier report edition",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "metric",
+    "context": "coverage_with_gap",
+    "context_changes": [
+      {
+        "path": [
+          3,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:01Z"
+      }
+    ]
+  },
+  {
+    "name": "each declared repository must cover the full cohort window",
+    "fixture": "metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "metric",
+    "context": "coverage_events",
+    "changes": [
+      {
+        "path": [
+          "source_binding_ids"
+        ],
+        "value": [
+          "bnd_repo_shop",
+          "bnd_other"
+        ]
+      }
+    ],
+    "expected_error": "Missing complete"
+  },
+  {
+    "name": "snapshot effect cannot belong to a missing step",
+    "fixture": "quiescing_work",
+    "schema": "WorkStateSnapshot",
+    "check": "snapshot",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "effects",
+          0,
+          "step_id"
+        ],
+        "value": "step_other"
+      }
+    ],
+    "expected_error": "Snapshot effect must name a step"
+  },
+  {
+    "name": "descriptor advertises the scopes required by available operations",
+    "fixture": "descriptor",
+    "schema": "Descriptor",
+    "valid": true,
+    "check": "descriptor"
+  },
+  {
+    "name": "descriptor cannot omit the bindings:read scope",
+    "fixture": "descriptor",
+    "schema": "Descriptor",
+    "valid": false,
+    "check": "descriptor",
+    "changes": [
+      {
+        "path": [
+          "auth",
+          "scopes"
+        ],
+        "value": [
+          "events:read",
+          "work:read",
+          "work:write",
+          "decisions:write",
+          "bindings:write",
+          "policy:read",
+          "policy:write",
+          "jobs:report",
+          "deliveries:report",
+          "signals:write",
+          "signals:attribute",
+          "control:write",
+          "subscriptions:write",
+          "waivers:write",
+          "subscriptions:read",
+          "signals:read"
+        ]
+      }
+    ],
+    "expected_error": "Descriptor missing scope"
+  },
+  {
+    "name": "descriptor cannot omit the subscriptions:read scope",
+    "fixture": "descriptor",
+    "schema": "Descriptor",
+    "valid": false,
+    "check": "descriptor",
+    "changes": [
+      {
+        "path": [
+          "auth",
+          "scopes"
+        ],
+        "value": [
+          "events:read",
+          "work:read",
+          "work:write",
+          "decisions:write",
+          "bindings:write",
+          "policy:read",
+          "policy:write",
+          "jobs:report",
+          "deliveries:report",
+          "signals:write",
+          "signals:attribute",
+          "control:write",
+          "subscriptions:write",
+          "waivers:write",
+          "bindings:read",
+          "signals:read"
+        ]
+      }
+    ],
+    "expected_error": "Descriptor missing scope"
+  },
+  {
+    "name": "descriptor cannot omit the signals:read scope",
+    "fixture": "descriptor",
+    "schema": "Descriptor",
+    "valid": false,
+    "check": "descriptor",
+    "changes": [
+      {
+        "path": [
+          "auth",
+          "scopes"
+        ],
+        "value": [
+          "events:read",
+          "work:read",
+          "work:write",
+          "decisions:write",
+          "bindings:write",
+          "policy:read",
+          "policy:write",
+          "jobs:report",
+          "deliveries:report",
+          "signals:write",
+          "signals:attribute",
+          "control:write",
+          "subscriptions:write",
+          "waivers:write",
+          "bindings:read",
+          "subscriptions:read"
+        ]
+      }
+    ],
+    "expected_error": "Descriptor missing scope"
+  },
+  {
+    "name": "poll-only descriptor need not offer webhook operation scopes",
+    "fixture": "poll_descriptor",
+    "schema": "Descriptor",
+    "valid": true,
+    "check": "descriptor"
+  },
+  {
+    "name": "tests gate cannot omit pinned digests",
+    "fixture": "test_gate_evidence/rule",
+    "schema": "GateRule",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "required_test_spec_hashes"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "tests gate cannot declare an empty required suite",
+    "fixture": "test_gate_evidence/rule",
+    "schema": "GateRule",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "required_test_spec_hashes"
+        ],
+        "value": []
+      }
+    ]
+  },
+  {
+    "name": "a non-test gate cannot declare test digests",
+    "fixture": "test_gate_evidence/rule",
+    "schema": "GateRule",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "kind"
+        ],
+        "value": "human"
+      }
+    ]
+  },
+  {
+    "name": "retraction by cutoff removes the escape but keeps the first merge",
+    "fixture": "unaccepted_metric_retracted",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "merge_context_retracted"
+  },
+  {
+    "name": "report cannot count an escape retracted by cutoff",
+    "fixture": "unaccepted_metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context_retracted",
+    "expected_error": "Current first-merge escape count"
+  },
+  {
+    "name": "retraction after cutoff cannot change the prior report",
+    "fixture": "unaccepted_metric_report",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "merge_context_retracted",
+    "context_changes": [
+      {
+        "path": [
+          "escapes",
+          1,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:01Z"
+      }
+    ]
+  },
+  {
+    "name": "report cannot apply a retraction after cutoff",
+    "fixture": "unaccepted_metric_retracted",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context_retracted",
+    "context_changes": [
+      {
+        "path": [
+          "escapes",
+          1,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:01Z"
+      }
+    ],
+    "expected_error": "Current first-merge escape count"
+  },
+  {
+    "name": "retraction exactly at cutoff is included",
+    "fixture": "unaccepted_metric_retracted",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "merge_context_retracted",
+    "context_changes": [
+      {
+        "path": [
+          "escapes",
+          1,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:00Z"
+      }
+    ]
+  },
+  {
+    "name": "later confirmation restores that signal without double counting",
+    "fixture": "unaccepted_metric_report",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "merge_context_reconfirmed"
+  },
+  {
+    "name": "a retraction for an unrelated subject does not clear a recorded escape",
+    "fixture": "unaccepted_metric_retracted",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context_retracted",
+    "context_changes": [
+      {
+        "path": [
+          "escapes",
+          1,
+          "data",
+          "unaccepted_delivery",
+          "delivery_revision"
+        ],
+        "value": 2
+      }
+    ],
+    "expected_error": "Escape retraction must match"
+  },
+  {
+    "name": "recovered job kinds and digests confirm the same test gate",
+    "fixture": "test_gate_snapshot",
+    "schema": "WorkStateSnapshot",
+    "valid": true,
+    "check": "snapshot"
+  },
+  {
+    "name": "snapshot cannot relabel a lint job as evidence for required tests",
+    "fixture": "test_gate_snapshot",
+    "schema": "WorkStateSnapshot",
+    "valid": false,
+    "check": "snapshot",
+    "changes": [
+      {
+        "path": [
+          "jobs",
+          0,
+          "kind"
+        ],
+        "value": "lint"
+      }
+    ],
+    "expected_error": "Tests gate requires passed test jobs"
+  },
+  {
+    "name": "snapshot cannot omit a job kind required for gate verification",
+    "fixture": "test_gate_snapshot",
+    "schema": "WorkStateSnapshot",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "jobs",
+          0,
+          "kind"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "test plan in a snapshot cannot drop a pinned policy digest",
+    "fixture": "test_gate_snapshot",
+    "schema": "WorkStateSnapshot",
+    "valid": false,
+    "check": "snapshot",
+    "changes": [
+      {
+        "path": [
+          "runs",
+          1,
+          "classification",
+          "required_gates",
+          2,
+          "required_test_spec_hashes"
+        ],
+        "value": [
+          "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+      }
+    ],
+    "expected_error": "Run plan dropped a required test specification"
+  },
+  {
+    "name": "accepted headline also excludes a signal retracted by cutoff",
+    "fixture": "accepted_metric_retracted",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "acceptance_context_retracted"
+  },
+  {
+    "name": "accepted headline cannot keep counting a retracted signal",
+    "fixture": "accepted_metric_retracted",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "acceptance_context_retracted",
+    "changes": [
+      {
+        "path": [
+          "escaped_count"
+        ],
+        "value": 1
+      },
+      {
+        "path": [
+          "escape_rate"
+        ],
+        "value": 1
+      }
+    ],
+    "expected_error": "Accepted escape count"
+  },
+  {
+    "name": "a human acceptance event must name its command",
+    "fixture": "verified_human_acceptance/acceptance_event",
+    "schema": "Event",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "commandid"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "acceptance touch must be verified",
+    "fixture": "verified_human_acceptance/acceptance_touch",
+    "schema": "Event",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "identity_assurance"
+        ],
+        "value": "asserted"
+      }
+    ]
+  },
+  {
+    "name": "acceptance touch is an approval of acceptance",
+    "fixture": "verified_human_acceptance/acceptance_touch",
+    "schema": "Event",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "touch"
+        ],
+        "value": "reject"
+      }
+    ]
+  },
+  {
+    "name": "acceptance read model requires a human or policy actor",
+    "fixture": "original_acceptance",
+    "schema": "Acceptance",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "accepted_by"
+        ],
+        "value": "agent:reviewer"
+      }
+    ]
+  },
+  {
+    "name": "earlier report excludes a first merge recorded after cutoff",
+    "fixture": "metric_before_late_merge",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "late_merge_metric_context"
+  },
+  {
+    "name": "earlier report cannot import a historical first merge recorded after cutoff",
+    "fixture": "unaccepted_metric_report",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "late_merge_metric_context",
+    "expected_error": "First-merge disclosure must reflect"
+  },
+  {
+    "name": "restatement at the inclusive cutoff incorporates the late historical merge",
+    "fixture": "metric_after_late_merge",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "late_merge_metric_context"
+  },
+  {
+    "name": "backdated acceptance recorded after cutoff is absent from the earlier cohort",
+    "fixture": "metric_before_late_acceptance",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "late_acceptance_metric_context"
+  },
+  {
+    "name": "earlier report cannot import an acceptance recorded after cutoff",
+    "fixture": "accepted_metric_retracted",
+    "schema": "MetricReport",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "late_acceptance_metric_context",
+    "expected_error": "Accepted cohort must reflect"
+  },
+  {
+    "name": "restated accepted cohort includes the acceptance at the inclusive cutoff",
+    "fixture": "accepted_metric_retracted",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "late_acceptance_metric_context",
+    "changes": [
+      {
+        "path": [
+          "observation_cutoff"
+        ],
+        "value": "2026-12-01T10:00:01Z"
+      }
+    ]
+  },
+  {
+    "name": "merge recorded a fraction of a millisecond after cutoff is still excluded",
+    "fixture": "metric_before_late_merge",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "late_merge_metric_context",
+    "context_changes": [
+      {
+        "path": [
+          "merges",
+          0,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:00.0001Z"
+      }
+    ]
+  },
+  {
+    "name": "equivalent RFC 3339 offset and fractional zero include merge at cutoff",
+    "fixture": "unaccepted_metric_report",
+    "schema": "MetricReport",
+    "valid": true,
+    "check": "merge_accounting",
+    "context": "late_merge_metric_context",
+    "context_changes": [
+      {
+        "path": [
+          "merges",
+          0,
+          "time"
+        ],
+        "value": "2026-12-01T11:00:00.0000+01:00"
+      }
+    ]
+  },
+  {
+    "name": "closure observation supplies the latest revision and head",
+    "schema": "DeliveryObservationInput",
+    "fixture": "delivery_closure/observation",
+    "valid": true
+  },
+  {
+    "name": "closure observation cannot supply a merge commit",
+    "schema": "DeliveryObservationInput",
+    "fixture": "delivery_closure/observation",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "merge_commit"
+        ],
+        "value": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+      }
+    ]
+  },
+  {
+    "name": "closed delivery read model has no merge",
+    "schema": "DeliveryState",
+    "fixture": "delivery_closure/delivery_state",
+    "valid": true
+  },
+  {
+    "name": "delivered work cannot point to a closed delivery in a snapshot",
+    "schema": "WorkStateSnapshot",
+    "fixture": "delivered_work",
+    "check": "snapshot",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "deliveries",
+          0,
+          "status"
+        ],
+        "value": "closed"
+      }
+    ],
+    "expected_error": "Delivered snapshot requires a delivery that is not closed"
+  },
+  {
+    "name": "halt cancellation event must name its operation",
+    "schema": "Event",
+    "fixture": "halt_with_acknowledged_job/events/3",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "operation_id"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "accepted report cannot use the wrong downstream observer",
+    "schema": "MetricReport",
+    "fixture": "accepted_metric_retracted",
+    "check": "merge_accounting",
+    "context": "acceptance_context_retracted",
+    "valid": false,
+    "context_changes": [
+      {
+        "path": [
+          "acceptances",
+          0,
+          "data",
+          "measurement_plan",
+          "downstream_observers"
+        ],
+        "value": [
+          "client:other"
+        ]
+      }
+    ],
+    "expected_error": "Report must match the pinned measurement plan"
+  },
+  {
+    "name": "first-merge disclosure cannot use the wrong downstream observer",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "valid": false,
+    "context_changes": [
+      {
+        "path": [
+          "merges",
+          0,
+          "data",
+          "measurement_plan",
+          "downstream_observers"
+        ],
+        "value": [
+          "client:other"
+        ]
+      }
+    ],
+    "expected_error": "Report must match the pinned measurement plan"
+  },
+  {
+    "name": "report must preserve human observer memberships from the pinned plan",
+    "schema": "MetricReport",
+    "fixture": "accepted_metric_retracted",
+    "check": "merge_accounting",
+    "context": "acceptance_context_retracted",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "measurement_plan",
+          "human_observers"
+        ],
+        "value": [
+          "client:ui"
+        ]
+      }
+    ],
+    "expected_error": "Report must match the pinned measurement plan"
+  },
+  {
+    "name": "observer order does not change pinned plan membership",
+    "schema": "MetricReport",
+    "fixture": "accepted_metric_retracted",
+    "check": "merge_accounting",
+    "context": "acceptance_context_retracted",
+    "valid": true,
+    "changes": [
+      {
+        "path": [
+          "measurement_plan",
+          "human_observers"
+        ],
+        "value": [
+          "operator:audit",
+          "client:ui"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "matching pinned observers are sufficient even when the policy changed later",
+    "schema": "MetricReport",
+    "fixture": "accepted_metric_retracted",
+    "check": "merge_accounting",
+    "context": "acceptance_context_retracted",
+    "valid": true,
+    "changes": [
+      {
+        "path": [
+          "measurement_plan",
+          "downstream_observers"
+        ],
+        "value": [
+          "client:previous"
+        ]
+      }
+    ],
+    "context_changes": [
+      {
+        "path": [
+          "acceptances",
+          0,
+          "data",
+          "measurement_plan",
+          "downstream_observers"
+        ],
+        "value": [
+          "client:previous"
+        ]
+      },
+      {
+        "path": [
+          "observations"
+        ],
+        "value": [
+          {
+            "specversion": "1.0",
+            "id": "obs_1",
+            "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+            "type": "observation.reported",
+            "time": "2026-12-01T09:14:04Z",
+            "datacontenttype": "application/json",
+            "sfaasversion": "0.1",
+            "factoryid": "fct_4A8P",
+            "sequence": "18343",
+            "actor": "client:previous",
+            "principal": "client:previous",
+            "data": {
+              "coverage_type": "downstream",
+              "profile_id": "software-quality",
+              "profile_version": "1",
+              "unit_classes": [
+                "U1"
+              ],
+              "source_binding_id": "bnd_repo_shop",
+              "from": "2026-10-01T00:00:00Z",
+              "through": "2026-11-02T00:00:00Z",
+              "kinds": [
+                "revert",
+                "corrective_change",
+                "incident",
+                "reopen",
+                "deploy_failed"
+              ],
+              "human_inputs": [],
+              "status": "complete",
+              "evidence_ref": "https://observer.example.com/audit/coverage_3",
+              "observation_id": "obs_1"
+            },
+            "commandid": "cmd_obs_1"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a later acceptance with a different plan does not affect an earlier edition",
+    "schema": "MetricReport",
+    "fixture": "metric_before_late_acceptance",
+    "check": "merge_accounting",
+    "context": "late_acceptance_metric_context",
+    "valid": true,
+    "context_changes": [
+      {
+        "path": [
+          "acceptances",
+          0,
+          "data",
+          "measurement_plan",
+          "downstream_observers"
+        ],
+        "value": [
+          "client:other"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "a factory and its model can both be self-hosted",
+    "schema": "Descriptor",
+    "fixture": "local_descriptor",
+    "check": "descriptor",
+    "valid": true
+  },
+  {
+    "name": "a managed factory can use customer-operated inference",
+    "schema": "Descriptor",
+    "fixture": "local_descriptor",
+    "check": "descriptor",
+    "valid": true,
+    "changes": [
+      {
+        "path": [
+          "data_handling",
+          "factory_hosting"
+        ],
+        "value": "managed"
+      }
+    ]
+  },
+  {
+    "name": "a self-hosted factory can list managed fallback in a separate region",
+    "schema": "Descriptor",
+    "fixture": "local_descriptor",
+    "check": "descriptor",
+    "valid": true,
+    "changes": [
+      {
+        "path": [
+          "data_handling",
+          "model_inference",
+          1
+        ],
+        "value": {
+          "hosting": "managed",
+          "operator": "example-provider",
+          "regions": [
+            "us"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "descriptor must disclose factory hosting independently",
+    "schema": "Descriptor",
+    "fixture": "local_descriptor",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data_handling",
+          "factory_hosting"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "factory hosting cannot stand in for inference placement",
+    "schema": "Descriptor",
+    "fixture": "local_descriptor",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data_handling",
+          "model_inference"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "inference placement must disclose its own region",
+    "schema": "Descriptor",
+    "fixture": "local_descriptor",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data_handling",
+          "model_inference",
+          0,
+          "regions"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "a factory can register an HTTPS MCP binding for telemetry queries",
+    "schema": "BindingInput",
+    "fixture": "mcp_observability/binding_input",
+    "valid": true
+  },
+  {
+    "name": "an MCP binding command requires an HTTPS endpoint",
+    "schema": "BindingInput",
+    "fixture": "mcp_observability/binding_input",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "endpoint"
+        ],
+        "value": "http://observability.example.com/mcp"
+      }
+    ]
+  },
+  {
+    "name": "MCP binding read model carries no credential reference",
+    "schema": "Binding",
+    "fixture": "mcp_observability/binding",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "credential_ref"
+        ],
+        "value": "urn:example:vault:observability-mcp-read"
+      }
+    ]
+  },
+  {
+    "name": "a scheduled occurrence uses ordinary work intake",
+    "schema": "WorkInput",
+    "fixture": "scheduled_work/work",
+    "valid": true
+  },
+  {
+    "name": "registered MCP binding is visible through its read model",
+    "schema": "Binding",
+    "fixture": "mcp_observability/binding",
+    "valid": true
+  },
+  {
+    "name": "MCP bindings emit the standard binding creation event",
+    "schema": "Event",
+    "fixture": "mcp_observability/binding_created",
+    "valid": true
+  },
+  {
+    "name": "MCP binding event cannot disclose the credential reference",
+    "schema": "Event",
+    "fixture": "mcp_observability/binding_created",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "credential_ref"
+        ],
+        "value": "urn:example:vault:observability-mcp-read"
+      }
+    ]
+  }
+]
