@@ -55,12 +55,12 @@
   <!-- Source -->
   <rect x="16" y="214" width="170" height="132" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 5"/>
   <text x="101" y="250" text-anchor="middle" fill="#0f172a" font-size="15" font-weight="700">Source</text>
-  <text x="101" y="274" text-anchor="middle" fill="#334155" font-size="12.5">Git repository</text>
+  <text x="101" y="274" text-anchor="middle" fill="#334155" font-size="12.5">Version control</text>
   <text x="101" y="292" text-anchor="middle" fill="#334155" font-size="12.5">owned by you</text>
   <line x1="188" y1="252" x2="258" y2="252" stroke="#334155" stroke-width="1.5" fill="none" marker-end="url(#sfaas-arrow)"/>
   <line x1="258" y1="300" x2="188" y2="300" stroke="#334155" stroke-width="1.5" fill="none" marker-end="url(#sfaas-arrow)"/>
   <text x="223" y="242" text-anchor="middle" fill="#334155" font-size="12">checkout</text>
-  <text x="223" y="318" text-anchor="middle" fill="#334155" font-size="12">branch + PR</text>
+  <text x="223" y="318" text-anchor="middle" fill="#334155" font-size="12">deliver for review</text>
 
   <!-- Runners -->
   <rect x="814" y="214" width="170" height="132" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 5"/>
@@ -95,7 +95,7 @@
   <text x="836" y="544" text-anchor="middle" fill="#334155" font-size="12.5">incidents, reverts, errors</text>
 
   <line x1="101" y1="348" x2="101" y2="484" stroke="#334155" stroke-width="1.5" fill="none" marker-end="url(#sfaas-arrow)"/>
-  <text x="111" y="420" fill="#334155" font-size="12">merge → CI/CD</text>
+  <text x="111" y="420" fill="#334155" font-size="12">apply → CI/CD</text>
   <line x1="314" y1="528" x2="350" y2="528" stroke="#334155" stroke-width="1.5" fill="none" marker-end="url(#sfaas-arrow)"/>
   <line x1="650" y1="528" x2="686" y2="528" stroke="#334155" stroke-width="1.5" fill="none" marker-end="url(#sfaas-arrow)"/>
 

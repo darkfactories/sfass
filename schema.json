@@ -87,7 +87,8 @@
     },
     "Sha": {
       "type": "string",
-      "pattern": "^([a-f0-9]{40}|[a-f0-9]{64})$"
+      "pattern": "^([a-f0-9]{40}|[a-f0-9]{64})$",
+      "description": "Immutable source revision key. Git uses a commit object ID. Other adapters use the lowercase SHA-256 digest of their SourceRevisionManifest."
     },
     "Hash": {
       "type": "string",
@@ -469,6 +470,9 @@
         },
         "extensions": {
           "$ref": "#/$defs/Extensions"
+        },
+        "source_kind": {
+          "$ref": "#/$defs/SourceKind"
         }
       },
       "required": [
@@ -478,7 +482,23 @@
         "credential_ref"
       ],
       "additionalProperties": false,
-      "description": "credential_ref is an operator-configured vault reference. Never emit it in events or return it to readers."
+      "description": "credential_ref is an operator-configured vault reference. Never emit it in events or return it to readers.",
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "source_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "source"
+              }
+            }
+          }
+        }
+      ]
     },
     "Binding": {
       "type": "object",
@@ -518,6 +538,15 @@
             "active",
             "revoked"
           ]
+        },
+        "source_kind": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "source_grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revocation_cause": {
+          "$ref": "#/$defs/BindingRevocationCause"
         }
       },
       "required": [
@@ -528,7 +557,71 @@
         "scopes",
         "status"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "source_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "source"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "source_grant_id"
+            ]
+          },
+          "then": {
+            "required": [
+              "source_kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "source"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "revocation_cause"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "const": "revoked"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "revocation_cause"
+            ],
+            "properties": {
+              "revocation_cause": {
+                "const": "source_grant"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source_grant_id"
+            ]
+          }
+        }
+      ]
     },
     "WorkInput": {
       "type": "object",
@@ -569,6 +662,13 @@
         },
         "repair_of": {
           "$ref": "#/$defs/RepairSubject"
+        },
+        "interaction": {
+          "$ref": "#/$defs/InteractiveWorkInput"
+        },
+        "source_permissions": {
+          "$ref": "#/$defs/SourcePermissions",
+          "description": "Requested source capabilities for a grant-backed work item. Omission pins the currently effective source permissions."
         }
       },
       "required": [
@@ -1477,6 +1577,12 @@
         },
         "revision": {
           "$ref": "#/$defs/Counter"
+        },
+        "source_kind": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "source_grant_id": {
+          "$ref": "#/$defs/Id"
         }
       },
       "required": [
@@ -1486,7 +1592,40 @@
         "scopes",
         "revision"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "source_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "source"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "source_grant_id"
+            ]
+          },
+          "then": {
+            "required": [
+              "source_kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "source"
+              }
+            }
+          }
+        }
+      ]
     },
     "binding_created": {
       "allOf": [
@@ -1537,6 +1676,12 @@
         },
         "revision": {
           "$ref": "#/$defs/Counter"
+        },
+        "revocation_cause": {
+          "$ref": "#/$defs/BindingRevocationCause"
+        },
+        "source_grant_id": {
+          "$ref": "#/$defs/Id"
         }
       },
       "required": [
@@ -1545,7 +1690,33 @@
         "remaining_effect_ids",
         "revision"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "revocation_cause"
+            ],
+            "properties": {
+              "revocation_cause": {
+                "const": "source_grant"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source_grant_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "source_grant_id"
+              ]
+            }
+          }
+        }
+      ]
     },
     "binding_revoked": {
       "allOf": [
@@ -1724,6 +1895,12 @@
         },
         "repair_of": {
           "$ref": "#/$defs/RepairSubject"
+        },
+        "interaction": {
+          "$ref": "#/$defs/SessionContext"
+        },
+        "source_permissions": {
+          "$ref": "#/$defs/SourcePermissions"
         }
       },
       "required": [
@@ -2099,6 +2276,10 @@
         },
         "run_id": {
           "$ref": "#/$defs/Id"
+        },
+        "group_acceptance_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Set when this acceptance is granted atomically with the other work in its group."
         }
       },
       "required": [
@@ -2110,7 +2291,24 @@
         "measurement_plan",
         "run_id"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "group_acceptance_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "accepted_by": {
+                "type": "string",
+                "pattern": "^human:[A-Za-z0-9_.:-]+$"
+              }
+            }
+          }
+        }
+      ]
     },
     "work_accepted": {
       "allOf": [
@@ -2181,17 +2379,47 @@
           "enum": [
             "delivery_changed",
             "policy_changed",
-            "gate_rejected"
+            "gate_rejected",
+            "dependency_changed"
           ]
         },
         "extensions": {
           "$ref": "#/$defs/Extensions"
+        },
+        "dependency_work_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Direct prerequisite whose state caused the transition."
         }
       },
       "required": [
         "reason"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "dependency_changed"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "dependency_work_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "dependency_work_id"
+              ]
+            }
+          }
+        }
+      ]
     },
     "work_reopened": {
       "allOf": [
@@ -2293,7 +2521,9 @@
             "policy",
             "escalation_expired",
             "merged_before_acceptance",
-            "delivery_closed"
+            "delivery_closed",
+            "dependency_failed",
+            "source_access_reduced"
           ],
           "description": "Use delivery_closed only when an unmerged closure ends the delivered candidate in the same command."
         },
@@ -2308,6 +2538,16 @@
         },
         "extensions": {
           "$ref": "#/$defs/Extensions"
+        },
+        "dependency_work_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Direct prerequisite whose state caused the transition."
+        },
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_access_failure": {
+          "$ref": "#/$defs/SourceAccessFailure"
         }
       },
       "required": [
@@ -2315,7 +2555,66 @@
         "detail",
         "runs_attempted"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "dependency_failed"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "dependency_work_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "dependency_work_id"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "const": "source_access_reduced"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source_binding_id",
+              "source_access_failure"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "source_binding_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "source_access_failure"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
     },
     "work_failed": {
       "allOf": [
@@ -2390,6 +2689,16 @@
               "type": "null"
             }
           ]
+        },
+        "dependencies": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 49,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/WorkGroupTarget"
+          },
+          "description": "Exact deliveries of the direct dependencies used by this run."
         }
       },
       "required": [
@@ -2949,7 +3258,7 @@
         },
         "head_sha": {
           "$ref": "#/$defs/Sha",
-          "description": "The executable source commit. Must equal target.head_sha and be echoed by the runner start and result."
+          "description": "The immutable executable revision key. Must equal target.head_sha and be echoed by the runner start and result."
         },
         "kind": {
           "type": "string",
@@ -3449,7 +3758,8 @@
             "delivery_changed",
             "policy_changed",
             "gate_rejected",
-            "plan_changed"
+            "plan_changed",
+            "dependency_changed"
           ]
         },
         "extensions": {
@@ -3808,7 +4118,8 @@
         },
         "branch": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Name of the external staging branch, if the source adapter exposes one."
         },
         "base_sha": {
           "$ref": "#/$defs/Sha"
@@ -3821,6 +4132,9 @@
         },
         "extensions": {
           "$ref": "#/$defs/Extensions"
+        },
+        "change_request_kind": {
+          "$ref": "#/$defs/ChangeRequestKind"
         }
       },
       "required": [
@@ -3828,7 +4142,6 @@
         "delivery_revision",
         "head_sha",
         "source_binding_id",
-        "branch",
         "base_sha",
         "change_request_url",
         "provenance_ref"
@@ -3862,7 +4175,7 @@
       ],
       "x-event-type": "delivery.created",
       "x-group": "delivery",
-      "description": "A candidate branch and change request first exist.",
+      "description": "A reviewable delivery first exists, using a change request or retained review artifact.",
       "x-work-scoped": true,
       "x-run-scoped": true
     },
@@ -4026,7 +4339,7 @@
       ],
       "x-event-type": "delivery.merged",
       "x-group": "delivery",
-      "description": "An authorized client reports the first external merge of a known revision; acceptance_id_at_merge and the pinned measurement plan fix its cohort classification permanently. The merge may name a retained historical revision if it precedes the source change that replaced it.",
+      "description": "An authorized client reports the first external application of a known revision; acceptance_id_at_merge and the pinned measurement plan fix its cohort classification permanently. The merge may name a retained historical revision if it precedes the source change that replaced it.",
       "x-work-scoped": true,
       "x-run-scoped": false
     },
@@ -5358,6 +5671,24 @@
           "$ref": "#/$defs/job_execution_changed"
         },
         {
+          "$ref": "#/$defs/source_changed"
+        },
+        {
+          "$ref": "#/$defs/source_grant_created"
+        },
+        {
+          "$ref": "#/$defs/source_grant_revoked"
+        },
+        {
+          "$ref": "#/$defs/source_grant_access_changed"
+        },
+        {
+          "$ref": "#/$defs/source_grant_reconnected"
+        },
+        {
+          "$ref": "#/$defs/source_grant_replaced"
+        },
+        {
           "$ref": "#/$defs/VendorEvent"
         }
       ]
@@ -5417,6 +5748,10 @@
         },
         "run_id": {
           "$ref": "#/$defs/Id"
+        },
+        "group_acceptance_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Set when this acceptance is granted atomically with the other work in its group."
         }
       },
       "required": [
@@ -5428,7 +5763,24 @@
         "measurement_plan",
         "run_id"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "group_acceptance_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "accepted_by": {
+                "type": "string",
+                "pattern": "^human:[A-Za-z0-9_.:-]+$"
+              }
+            }
+          }
+        }
+      ]
     },
     "RunState": {
       "type": "object",
@@ -5548,6 +5900,16 @@
               "type": "null"
             }
           ]
+        },
+        "dependencies": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 49,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/WorkGroupTarget"
+          },
+          "description": "Exact deliveries of the direct dependencies used by this run."
         }
       },
       "required": [
@@ -6106,6 +6468,9 @@
             }
           ],
           "description": "Immutable merge of the matched revision, which may precede the latest observed delivery_revision and head_sha."
+        },
+        "change_request_kind": {
+          "$ref": "#/$defs/ChangeRequestKind"
         }
       },
       "required": [
@@ -6169,6 +6534,11 @@
         },
         "step_id": {
           "$ref": "#/$defs/Id"
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Tool from agent.action. Required by the recovery rules for effects started after adopting this draft."
         }
       },
       "required": [
@@ -6351,6 +6721,16 @@
               "type": "null"
             }
           ]
+        },
+        "interaction": {
+          "$ref": "#/$defs/SessionContext"
+        },
+        "source_permissions": {
+          "$ref": "#/$defs/SourcePermissions"
+        },
+        "source_principal": {
+          "type": "string",
+          "pattern": "^(?:client|operator):[A-Za-z0-9_.:-]+(?![\\s\\S])"
         }
       },
       "required": [
@@ -6449,7 +6829,15 @@
             }
           }
         }
-      ]
+      ],
+      "dependentRequired": {
+        "source_permissions": [
+          "source_principal"
+        ],
+        "source_principal": [
+          "source_permissions"
+        ]
+      }
     },
     "WorkResponse": {
       "type": "object",
@@ -6705,6 +7093,12 @@
             "mcp": {
               "type": "boolean",
               "description": "Support for registering HTTPS MCP bindings. Omission has the same meaning as false."
+            },
+            "interaction": {
+              "$ref": "#/$defs/InteractionProfile"
+            },
+            "source_management": {
+              "$ref": "#/$defs/SourceManagementProfile"
             }
           },
           "required": [
@@ -6715,7 +7109,7 @@
         "source_kinds": {
           "type": "array",
           "items": {
-            "const": "git"
+            "$ref": "#/$defs/SourceKind"
           },
           "minItems": 1,
           "uniqueItems": true
@@ -7005,6 +7399,26 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "profiles": {
+                "required": [
+                  "interaction"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "event_delivery": {
+                "contains": {
+                  "const": "sse"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -7081,7 +7495,11 @@
             "budget",
             "policy_changed",
             "binding_revoked",
-            "replan"
+            "replan",
+            "dependency_changed",
+            "dependency_failed",
+            "source_access_unavailable",
+            "source_access_reduced"
           ]
         },
         "operation_id": {
@@ -7090,6 +7508,17 @@
         },
         "extensions": {
           "$ref": "#/$defs/Extensions"
+        },
+        "dependency_work_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Direct prerequisite whose state caused the transition."
+        },
+        "source_grant_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Grant whose credentials became unusable."
+        },
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
         }
       },
       "required": [
@@ -7112,6 +7541,72 @@
             "required": [
               "operation_id"
             ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "dependency_changed",
+                  "dependency_failed"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "dependency_work_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "dependency_work_id"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "source_access_unavailable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source_grant_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "source_grant_id"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "source_access_reduced"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source_binding_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "source_binding_id"
+              ]
+            }
           }
         }
       ]
@@ -7474,13 +7969,28 @@
             "budget",
             "policy_changed",
             "binding_revoked",
-            "replan"
+            "replan",
+            "dependency_changed",
+            "dependency_failed",
+            "source_access_unavailable",
+            "source_access_reduced"
           ]
         },
         "requested_at": {
           "$ref": "#/$defs/Timestamp"
         },
         "operation_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "dependency_work_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Direct prerequisite whose state caused the transition."
+        },
+        "source_grant_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Grant whose credentials became unusable."
+        },
+        "source_binding_id": {
           "$ref": "#/$defs/Id"
         }
       },
@@ -7503,6 +8013,72 @@
             "required": [
               "operation_id"
             ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "dependency_changed",
+                  "dependency_failed"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "dependency_work_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "dependency_work_id"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "source_access_unavailable"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source_grant_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "source_grant_id"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "reason": {
+                "const": "source_access_reduced"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source_binding_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "source_binding_id"
+              ]
+            }
           }
         }
       ]
@@ -8032,6 +8608,4915 @@
       "type": "string",
       "pattern": "^(human|policy):[A-Za-z0-9_.:-]+$",
       "description": "The verified human decision subject or the identity of the pinned automatic acceptance rule."
+    },
+    "ListCursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "Opaque continuation token for the same authorized list and immutable view."
+    },
+    "ListLimit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "default": 25
+    },
+    "WorkspacePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "description": "Dot for the binding root or a canonical repository-relative directory using slash separators. Never an absolute path.",
+      "pattern": "^(?!(?:[^/]+/)*\\.[gG][iI][tT](?:/|$))(?:\\.|(?![A-Za-z]:)(?:(?!\\.{1,2}(?:/|$))[^/\\\\:\\x00-\\x1f\\x7f]+/)*(?!\\.{1,2}$)[^/\\\\:\\x00-\\x1f\\x7f]+)(?![\\s\\S])"
+    },
+    "SessionWorkspace": {
+      "type": "object",
+      "properties": {
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "path": {
+          "$ref": "#/$defs/WorkspacePath"
+        },
+        "source_ref_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "base_sha": {
+          "$ref": "#/$defs/Sha"
+        }
+      },
+      "required": [
+        "source_binding_id",
+        "path"
+      ],
+      "additionalProperties": false,
+      "dependentRequired": {
+        "source_ref_id": [
+          "base_sha"
+        ]
+      }
+    },
+    "SessionContext": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "workspace_path": {
+          "$ref": "#/$defs/WorkspacePath"
+        },
+        "prompt_message_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "group_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Set only when the work shares a prompt with other work in a group."
+        },
+        "depends_on": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 49,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "description": "Resolved work IDs of direct prerequisites. Present only with group_id."
+        }
+      },
+      "required": [
+        "session_id",
+        "workspace_path",
+        "prompt_message_id"
+      ],
+      "additionalProperties": false,
+      "dependentRequired": {
+        "depends_on": [
+          "group_id"
+        ]
+      }
+    },
+    "SessionInput": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "workspaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionWorkspaceInput"
+          },
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "title",
+        "workspaces"
+      ],
+      "additionalProperties": false
+    },
+    "Session": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "workspaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionWorkspace"
+          },
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "workspace_revision": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "session_id",
+        "title",
+        "workspaces",
+        "created_at",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
+    "WorkSummary": {
+      "type": "object",
+      "properties": {
+        "work_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Intake display title. Null when unavailable for older retained work."
+        },
+        "state": {
+          "$ref": "#/$defs/WorkState"
+        },
+        "unit_class": {
+          "$ref": "#/$defs/UnitClass"
+        },
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "received_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "current_run_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "interaction": {
+          "$ref": "#/$defs/SessionContext"
+        }
+      },
+      "required": [
+        "work_id",
+        "title",
+        "state",
+        "unit_class",
+        "source_binding_id",
+        "received_at",
+        "current_run_id"
+      ],
+      "additionalProperties": false
+    },
+    "WorkListQuery": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/ListCursor"
+        },
+        "limit": {
+          "$ref": "#/$defs/ListLimit"
+        },
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "state": {
+          "$ref": "#/$defs/WorkState"
+        },
+        "session_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "group_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cursor"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "limit"
+                  ]
+                },
+                {
+                  "required": [
+                    "source_binding_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "state"
+                  ]
+                },
+                {
+                  "required": [
+                    "session_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "group_id"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "SessionListQuery": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/ListCursor"
+        },
+        "limit": {
+          "$ref": "#/$defs/ListLimit"
+        },
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "workspace_path": {
+          "$ref": "#/$defs/WorkspacePath"
+        },
+        "source_binding_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true
+        },
+        "source_match": {
+          "type": "string",
+          "enum": [
+            "any",
+            "all"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cursor"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "limit"
+                  ]
+                },
+                {
+                  "required": [
+                    "source_binding_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "workspace_path"
+                  ]
+                },
+                {
+                  "required": [
+                    "source_binding_ids"
+                  ]
+                },
+                {
+                  "required": [
+                    "source_match"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "source_binding_id",
+              "source_binding_ids"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "workspace_path"
+            ]
+          },
+          "then": {
+            "anyOf": [
+              {
+                "required": [
+                  "source_binding_id"
+                ]
+              },
+              {
+                "required": [
+                  "source_binding_ids"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "dependentRequired": {
+        "source_match": [
+          "source_binding_ids"
+        ]
+      }
+    },
+    "SessionMessageListQuery": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/ListCursor"
+        },
+        "limit": {
+          "$ref": "#/$defs/ListLimit"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cursor"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "limit"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "WorkListPage": {
+      "type": "object",
+      "properties": {
+        "as_of_sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "work_items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkSummary"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "history_from": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "as_of_sequence",
+        "expires_at",
+        "next_cursor",
+        "work_items",
+        "history_from"
+      ],
+      "additionalProperties": false
+    },
+    "SessionListPage": {
+      "type": "object",
+      "properties": {
+        "as_of_sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sessions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Session"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "as_of_sequence",
+        "expires_at",
+        "next_cursor",
+        "sessions"
+      ],
+      "additionalProperties": false
+    },
+    "SessionMessageListPage": {
+      "type": "object",
+      "properties": {
+        "as_of_sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionMessageSummary"
+          },
+          "minItems": 0,
+          "maxItems": 100
+        },
+        "history_from": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "as_of_sequence",
+        "expires_at",
+        "next_cursor",
+        "messages",
+        "history_from"
+      ],
+      "additionalProperties": false
+    },
+    "InteractionProfile": {
+      "type": "object",
+      "properties": {
+        "max_attachment_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "image_media_types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/webp"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "audio_media_types": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "audio/wav",
+              "audio/mpeg",
+              "audio/ogg",
+              "audio/webm"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "max_attachment_bytes",
+        "image_media_types",
+        "audio_media_types"
+      ],
+      "additionalProperties": false
+    },
+    "TextPart": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "MarkdownPart": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "markdown"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "MediaPart": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "image",
+            "audio"
+          ]
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 22369624,
+          "description": "RFC 4648 padded base64. The profile also limits decoded size.",
+          "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+        }
+      },
+      "required": [
+        "type",
+        "media_type",
+        "data"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "image"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "media_type": {
+                "type": "string",
+                "enum": [
+                  "image/png",
+                  "image/jpeg",
+                  "image/webp"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "media_type": {
+                "type": "string",
+                "enum": [
+                  "audio/wav",
+                  "audio/mpeg",
+                  "audio/ogg",
+                  "audio/webm"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PromptParts": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/TextPart"
+          },
+          {
+            "$ref": "#/$defs/MediaPart"
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 16
+    },
+    "InteractiveWorkInput": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "workspace_path": {
+          "$ref": "#/$defs/WorkspacePath"
+        },
+        "parts": {
+          "$ref": "#/$defs/PromptParts"
+        }
+      },
+      "required": [
+        "session_id",
+        "workspace_path",
+        "parts"
+      ],
+      "additionalProperties": false
+    },
+    "SessionMessageInput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "comment"
+            },
+            "reply_to_message_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 65536
+            }
+          },
+          "required": [
+            "kind",
+            "reply_to_message_id",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "instruction"
+            },
+            "work_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "run_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "human_context": {
+              "$ref": "#/$defs/HumanContext"
+            },
+            "parts": {
+              "$ref": "#/$defs/PromptParts"
+            }
+          },
+          "required": [
+            "kind",
+            "work_id",
+            "run_id",
+            "parts",
+            "human_context"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SessionMessageSummary": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "prompt",
+            "response",
+            "comment",
+            "instruction"
+          ]
+        },
+        "actor": {
+          "$ref": "#/$defs/Actor"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "work_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "run_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "reply_to_message_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "applied",
+            "rejected"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "stale_run",
+            "work_ended",
+            "halted",
+            "policy",
+            "budget"
+          ]
+        },
+        "group_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "message_id",
+        "kind",
+        "actor",
+        "created_at"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "comment"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "reply_to_message_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "reply_to_message_id"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "prompt"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "run_id"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "run_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "instruction"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "actor": {
+                "type": "string",
+                "pattern": "^human:[A-Za-z0-9_.:-]+$"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "status"
+                  ]
+                },
+                {
+                  "required": [
+                    "reason"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "response"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "actor": {
+                "type": "string",
+                "pattern": "^(?:system|agent:[A-Za-z0-9_.:-]+)$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "rejected"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "reason"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "prompt"
+              }
+            }
+          },
+          "then": {
+            "oneOf": [
+              {
+                "required": [
+                  "work_id"
+                ]
+              },
+              {
+                "required": [
+                  "group_id"
+                ]
+              }
+            ]
+          },
+          "else": {
+            "required": [
+              "work_id"
+            ],
+            "not": {
+              "required": [
+                "group_id"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "SessionMessage": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "prompt",
+            "response",
+            "comment",
+            "instruction"
+          ]
+        },
+        "actor": {
+          "$ref": "#/$defs/Actor"
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "work_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "run_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "reply_to_message_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "queued",
+            "applied",
+            "rejected"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "stale_run",
+            "work_ended",
+            "halted",
+            "policy",
+            "budget"
+          ]
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/TextPart"
+              },
+              {
+                "$ref": "#/$defs/MediaPart"
+              },
+              {
+                "$ref": "#/$defs/MarkdownPart"
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "group_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "message_id",
+        "kind",
+        "actor",
+        "created_at",
+        "parts"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "comment"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "reply_to_message_id"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "reply_to_message_id"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "prompt"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "run_id"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "run_id"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "instruction"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "actor": {
+                "type": "string",
+                "pattern": "^human:[A-Za-z0-9_.:-]+$"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "status"
+                  ]
+                },
+                {
+                  "required": [
+                    "reason"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "response"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "actor": {
+                "type": "string",
+                "pattern": "^(?:system|agent:[A-Za-z0-9_.:-]+)$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "rejected"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "reason"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "response"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/MarkdownPart"
+                },
+                "minItems": 1,
+                "maxItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "comment"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/TextPart"
+                },
+                "minItems": 1,
+                "maxItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "prompt",
+                  "instruction"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "parts": {
+                "$ref": "#/$defs/PromptParts"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "prompt"
+              }
+            }
+          },
+          "then": {
+            "oneOf": [
+              {
+                "required": [
+                  "work_id"
+                ]
+              },
+              {
+                "required": [
+                  "group_id"
+                ]
+              }
+            ]
+          },
+          "else": {
+            "required": [
+              "work_id"
+            ],
+            "not": {
+              "required": [
+                "group_id"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "SessionEvent": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SessionMessageEvent"
+        },
+        {
+          "$ref": "#/$defs/SessionWorkGroupAcceptedEvent"
+        },
+        {
+          "$ref": "#/$defs/SessionWorkspaceRefSelectedEvent"
+        }
+      ]
+    },
+    "SessionMessageEvent": {
+      "type": "object",
+      "properties": {
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "message.created",
+            "instruction.status_changed"
+          ]
+        },
+        "message": {
+          "$ref": "#/$defs/SessionMessageSummary"
+        }
+      },
+      "required": [
+        "sequence",
+        "type",
+        "message"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "instruction.status_changed"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "message": {
+                "properties": {
+                  "kind": {
+                    "const": "instruction"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "applied",
+                      "rejected"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "message.created"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "message": {
+                "properties": {
+                  "status": {
+                    "const": "queued"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SessionWorkGroupAcceptedEvent": {
+      "type": "object",
+      "properties": {
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "type": {
+          "const": "work_group.accepted"
+        },
+        "group_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "group_acceptance_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "sequence",
+        "type",
+        "group_id",
+        "group_acceptance_id"
+      ],
+      "additionalProperties": false
+    },
+    "WorkGroupInput": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "parts": {
+          "$ref": "#/$defs/PromptParts"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkGroupMemberInput"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true
+        },
+        "acceptance_criteria": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "title",
+        "parts",
+        "members",
+        "acceptance_criteria"
+      ],
+      "additionalProperties": false
+    },
+    "WorkGroupMemberInput": {
+      "type": "object",
+      "properties": {
+        "workspace_path": {
+          "$ref": "#/$defs/WorkspacePath"
+        },
+        "work": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/WorkInput"
+            },
+            {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "interaction"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "repair_of"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "depends_on": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 49,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "description": "Source binding IDs of direct prerequisites in the same group."
+        }
+      },
+      "required": [
+        "workspace_path",
+        "work"
+      ],
+      "additionalProperties": false
+    },
+    "WorkGroupTarget": {
+      "type": "object",
+      "properties": {
+        "work_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "run_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "target": {
+          "$ref": "#/$defs/EvidenceTarget"
+        }
+      },
+      "required": [
+        "work_id",
+        "run_id",
+        "target"
+      ],
+      "additionalProperties": false
+    },
+    "WorkGroupDelivery": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "target": {
+          "$ref": "#/$defs/EvidenceTarget"
+        },
+        "change_request_url": {
+          "$ref": "#/$defs/HttpsUri"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "merged",
+            "closed"
+          ]
+        },
+        "dependencies": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 49,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/WorkGroupTarget"
+          },
+          "description": "Exact deliveries of the direct dependencies used by this run."
+        },
+        "change_request_kind": {
+          "$ref": "#/$defs/ChangeRequestKind"
+        }
+      },
+      "required": [
+        "run_id",
+        "target",
+        "change_request_url",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "WorkGroupMember": {
+      "type": "object",
+      "properties": {
+        "work_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "workspace_path": {
+          "$ref": "#/$defs/WorkspacePath"
+        },
+        "state": {
+          "$ref": "#/$defs/WorkState"
+        },
+        "delivery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkGroupDelivery"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "depends_on": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 49,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "description": "Resolved work IDs of direct prerequisites in the same group."
+        }
+      },
+      "required": [
+        "work_id",
+        "source_binding_id",
+        "workspace_path",
+        "state",
+        "delivery"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "delivered",
+                  "accepted"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "delivery": {
+                "$ref": "#/$defs/WorkGroupDelivery"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "WorkGroupEvidence": {
+      "type": "object",
+      "properties": {
+        "binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "ref": {
+          "$ref": "#/$defs/HttpsUri"
+        },
+        "hash": {
+          "$ref": "#/$defs/Hash"
+        }
+      },
+      "required": [
+        "binding_id",
+        "ref",
+        "hash"
+      ],
+      "additionalProperties": false
+    },
+    "WorkGroupIntegrationReport": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "group_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkGroupTarget"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true
+        },
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "pass",
+            "fail"
+          ]
+        },
+        "checked_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "acceptance_criteria_hash": {
+          "$ref": "#/$defs/Hash"
+        }
+      },
+      "required": [
+        "session_id",
+        "group_id",
+        "targets",
+        "verdict",
+        "checked_at",
+        "acceptance_criteria_hash"
+      ],
+      "additionalProperties": false
+    },
+    "WorkGroupAcceptInput": {
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkGroupTarget"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true
+        },
+        "integration_evidence": {
+          "$ref": "#/$defs/WorkGroupEvidence"
+        },
+        "human_context": {
+          "$ref": "#/$defs/HumanContext"
+        }
+      },
+      "required": [
+        "targets",
+        "integration_evidence",
+        "human_context"
+      ],
+      "additionalProperties": false
+    },
+    "WorkGroupAcceptedMember": {
+      "type": "object",
+      "properties": {
+        "work_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "run_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "target": {
+          "$ref": "#/$defs/EvidenceTarget"
+        },
+        "acceptance_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "change_request_url": {
+          "$ref": "#/$defs/HttpsUri"
+        },
+        "change_request_kind": {
+          "$ref": "#/$defs/ChangeRequestKind"
+        }
+      },
+      "required": [
+        "work_id",
+        "run_id",
+        "target",
+        "acceptance_id",
+        "change_request_url"
+      ],
+      "additionalProperties": false
+    },
+    "WorkGroupAcceptance": {
+      "type": "object",
+      "properties": {
+        "group_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "group_acceptance_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "command_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "accepted_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "accepted_by": {
+          "type": "string",
+          "pattern": "^human:[A-Za-z0-9_.:-]+$"
+        },
+        "integration_evidence": {
+          "$ref": "#/$defs/WorkGroupEvidence"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkGroupAcceptedMember"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true
+        },
+        "acceptance_criteria_hash": {
+          "$ref": "#/$defs/Hash"
+        }
+      },
+      "required": [
+        "group_id",
+        "group_acceptance_id",
+        "command_id",
+        "accepted_at",
+        "accepted_by",
+        "integration_evidence",
+        "members",
+        "acceptance_criteria_hash"
+      ],
+      "additionalProperties": false
+    },
+    "WorkGroup": {
+      "type": "object",
+      "properties": {
+        "group_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "session_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "prompt_message_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "created_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkGroupMember"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true
+        },
+        "acceptance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WorkGroupAcceptance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "acceptance_criteria": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "acceptance_criteria_hash": {
+          "$ref": "#/$defs/Hash"
+        }
+      },
+      "required": [
+        "group_id",
+        "session_id",
+        "prompt_message_id",
+        "title",
+        "created_at",
+        "members",
+        "acceptance",
+        "acceptance_criteria",
+        "acceptance_criteria_hash"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "acceptance": {
+                "type": "object"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "members": {
+                "items": {
+                  "properties": {
+                    "state": {
+                      "const": "accepted"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SourceKind": {
+      "type": "string",
+      "pattern": "^(?:git|svn|folder|[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+)(?![\\s\\S])",
+      "description": "git, svn and folder are built-in source kinds. Other adapters use a reverse-DNS name."
+    },
+    "ChangeRequestKind": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A review workflow identifier declared by the factory. Examples include github_pull_request, gitlab_merge_request and review_artifact."
+    },
+    "SourceRevisionManifest": {
+      "type": "object",
+      "description": "Canonical identity for an adapter-pinned source or reviewable candidate.",
+      "properties": {
+        "source_kind": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "repository_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workspace_path": {
+          "$ref": "#/$defs/WorkspacePath"
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "snapshot_hash": {
+          "$ref": "#/$defs/Hash"
+        }
+      },
+      "required": [
+        "source_kind",
+        "repository_id",
+        "workspace_path",
+        "revision",
+        "snapshot_hash"
+      ],
+      "additionalProperties": false
+    },
+    "SourceProvider": {
+      "type": "string",
+      "pattern": "^(?:github|gitlab|bitbucket|git|svn|filesystem|[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+)(?![\\s\\S])"
+    },
+    "SourceOriginKind": {
+      "type": "string",
+      "enum": [
+        "remote",
+        "local",
+        "upload"
+      ]
+    },
+    "SourceManagementProfile": {
+      "type": "object",
+      "properties": {
+        "providers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceProvider"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "origins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceOriginKind"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "max_archive_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "max_expanded_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "private_access": {
+          "type": "boolean",
+          "description": "Enables repository grants and grant-backed registration. Omission has the same meaning as false."
+        }
+      },
+      "required": [
+        "providers",
+        "origins"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "origins": {
+                "contains": {
+                  "const": "upload"
+                }
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "max_archive_bytes",
+              "max_expanded_bytes"
+            ]
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "max_archive_bytes"
+                  ]
+                },
+                {
+                  "required": [
+                    "max_expanded_bytes"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "private_access": {
+                "const": true
+              }
+            },
+            "required": [
+              "private_access"
+            ]
+          },
+          "then": {
+            "properties": {
+              "origins": {
+                "contains": {
+                  "const": "remote"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SourceOrigin": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "remote"
+            },
+            "url": {
+              "$ref": "#/$defs/HttpsUri"
+            },
+            "credential_ref": {
+              "$ref": "#/$defs/Uri"
+            }
+          },
+          "required": [
+            "kind",
+            "url"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "remote"
+            },
+            "grant_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "kind",
+            "grant_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "local"
+            },
+            "root_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "path": {
+              "$ref": "#/$defs/WorkspacePath"
+            }
+          },
+          "required": [
+            "kind",
+            "root_id",
+            "path"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "upload"
+            },
+            "import_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "kind",
+            "import_id"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SourceInput": {
+      "type": "object",
+      "properties": {
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "source_kind": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "provider": {
+          "$ref": "#/$defs/SourceProvider"
+        },
+        "origin": {
+          "$ref": "#/$defs/SourceOrigin"
+        }
+      },
+      "required": [
+        "display_name",
+        "source_kind",
+        "provider",
+        "origin"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "provider": {
+                "type": "string",
+                "enum": [
+                  "git",
+                  "github",
+                  "gitlab",
+                  "bitbucket"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "source_kind": {
+                "const": "git"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "provider": {
+                "const": "svn"
+              }
+            },
+            "required": [
+              "provider"
+            ]
+          },
+          "then": {
+            "properties": {
+              "source_kind": {
+                "const": "svn"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "provider": {
+                "const": "filesystem"
+              }
+            },
+            "required": [
+              "provider"
+            ]
+          },
+          "then": {
+            "properties": {
+              "source_kind": {
+                "const": "folder"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source_kind": {
+                "const": "folder"
+              }
+            },
+            "required": [
+              "source_kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "provider": {
+                "const": "filesystem"
+              },
+              "origin": {
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "local",
+                      "upload"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "properties": {
+                  "kind": {
+                    "const": "upload"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "provider": {
+                "const": "filesystem"
+              },
+              "source_kind": {
+                "const": "folder"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Source": {
+      "type": "object",
+      "properties": {
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "source_kind": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "provider": {
+          "$ref": "#/$defs/SourceProvider"
+        },
+        "origin_kind": {
+          "$ref": "#/$defs/SourceOriginKind"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "default_ref_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "permissions": {
+          "$ref": "#/$defs/SourcePermissions"
+        },
+        "revocation_cause": {
+          "$ref": "#/$defs/BindingRevocationCause"
+        }
+      },
+      "required": [
+        "source_binding_id",
+        "revision",
+        "display_name",
+        "source_kind",
+        "provider",
+        "origin_kind",
+        "status",
+        "default_ref_id"
+      ],
+      "additionalProperties": false,
+      "dependentRequired": {
+        "grant_id": [
+          "permissions"
+        ],
+        "permissions": [
+          "grant_id"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "grant_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "origin_kind": {
+                "const": "remote"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "revocation_cause"
+            ]
+          },
+          "then": {
+            "properties": {
+              "status": {
+                "const": "revoked"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "revocation_cause"
+            ],
+            "properties": {
+              "revocation_cause": {
+                "const": "source_grant"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "grant_id"
+            ]
+          }
+        }
+      ]
+    },
+    "SourceImport": {
+      "type": "object",
+      "properties": {
+        "import_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "archive_hash": {
+          "$ref": "#/$defs/Hash"
+        },
+        "snapshot_hash": {
+          "$ref": "#/$defs/Hash"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "import_id",
+        "archive_hash",
+        "snapshot_hash",
+        "expires_at"
+      ],
+      "additionalProperties": false
+    },
+    "SourceRef": {
+      "type": "object",
+      "properties": {
+        "ref_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "branch",
+            "tag",
+            "path",
+            "snapshot"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "factory",
+            "upstream"
+          ]
+        },
+        "head_sha": {
+          "$ref": "#/$defs/Sha"
+        }
+      },
+      "required": [
+        "ref_id",
+        "name",
+        "kind",
+        "scope",
+        "head_sha"
+      ],
+      "additionalProperties": false
+    },
+    "SourceRefInput": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "branch"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "base_sha": {
+              "$ref": "#/$defs/Sha"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "base_sha"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "snapshot"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SourceDefaultRefInput": {
+      "type": "object",
+      "properties": {
+        "ref_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "ref_id"
+      ],
+      "additionalProperties": false
+    },
+    "SourceListPage": {
+      "type": "object",
+      "properties": {
+        "as_of_sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Source"
+          }
+        }
+      },
+      "required": [
+        "as_of_sequence",
+        "expires_at",
+        "next_cursor",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "SourceRefListPage": {
+      "type": "object",
+      "properties": {
+        "as_of_sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          }
+        }
+      },
+      "required": [
+        "as_of_sequence",
+        "expires_at",
+        "next_cursor",
+        "refs"
+      ],
+      "additionalProperties": false
+    },
+    "source_changedData": {
+      "type": "object",
+      "properties": {
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "ref_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "ref": {
+          "$ref": "#/$defs/SourceRef"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "default_ref_selected",
+            "ref_created",
+            "ref_deleted"
+          ]
+        }
+      },
+      "required": [
+        "source_binding_id",
+        "revision",
+        "ref_id",
+        "operation"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "operation": {
+                "const": "ref_created"
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          },
+          "then": {
+            "required": [
+              "ref"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "ref"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "source_changed": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "source.changed"
+            },
+            "data": {
+              "$ref": "#/$defs/source_changedData"
+            }
+          },
+          "required": [
+            "type",
+            "data"
+          ]
+        }
+      ],
+      "x-event-type": "source.changed",
+      "x-group": "config",
+      "description": "A factory-local source ref or default selection changes under a new binding revision.",
+      "x-work-scoped": false,
+      "x-run-scoped": false
+    },
+    "SessionWorkspaceInput": {
+      "type": "object",
+      "properties": {
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "path": {
+          "$ref": "#/$defs/WorkspacePath"
+        },
+        "source_ref_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "base_sha": {
+          "$ref": "#/$defs/Sha"
+        }
+      },
+      "required": [
+        "source_binding_id",
+        "path"
+      ],
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "source_ref_id",
+          "base_sha"
+        ]
+      }
+    },
+    "SessionWorkspaceSelectionInput": {
+      "type": "object",
+      "properties": {
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "path": {
+          "$ref": "#/$defs/WorkspacePath"
+        },
+        "source_ref_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "base_sha": {
+          "$ref": "#/$defs/Sha"
+        }
+      },
+      "required": [
+        "source_binding_id",
+        "path"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "source_ref_id"
+          ]
+        },
+        {
+          "required": [
+            "base_sha"
+          ]
+        }
+      ]
+    },
+    "SessionWorkspaceRefSelectedEvent": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "session.workspace_ref_selected"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "time": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "session_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "workspace": {
+          "$ref": "#/$defs/SessionWorkspace"
+        },
+        "workspace_revision": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "type",
+        "sequence",
+        "time",
+        "session_id",
+        "workspace",
+        "workspace_revision"
+      ],
+      "additionalProperties": false
+    },
+    "SourceListQuery": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/ListCursor"
+        },
+        "limit": {
+          "$ref": "#/$defs/ListLimit"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cursor"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "limit"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "SourceRefListQuery": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/ListCursor"
+        },
+        "limit": {
+          "$ref": "#/$defs/ListLimit"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "factory",
+            "upstream"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "branch",
+            "tag",
+            "path",
+            "snapshot"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cursor"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "limit"
+                  ]
+                },
+                {
+                  "required": [
+                    "scope"
+                  ]
+                },
+                {
+                  "required": [
+                    "kind"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "SessionWorkspaceSelections": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "workspace_revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "workspaces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionWorkspace"
+          },
+          "minItems": 1,
+          "maxItems": 50,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "session_id",
+        "workspace_revision",
+        "workspaces"
+      ],
+      "additionalProperties": false
+    },
+    "SourceRefChangeReceipt": {
+      "type": "object",
+      "properties": {
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "ref": {
+          "$ref": "#/$defs/SourceRef"
+        }
+      },
+      "required": [
+        "source_binding_id",
+        "revision",
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "SourcePermissions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "read",
+          "stage",
+          "review"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "contains": {
+        "const": "read"
+      },
+      "description": "read is required. stage permits proposed-source writes. review permits creating or updating review deliveries."
+    },
+    "SourceGrantStatus": {
+      "type": "string",
+      "enum": [
+        "active",
+        "revoked"
+      ]
+    },
+    "SourceGrantRevocationReason": {
+      "type": "string",
+      "enum": [
+        "factory_revoked",
+        "provider_revoked",
+        "expired"
+      ]
+    },
+    "SourceGrantInput": {
+      "type": "object",
+      "properties": {
+        "connection_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "permissions": {
+          "$ref": "#/$defs/SourcePermissions"
+        },
+        "assignee_principals": {
+          "$ref": "#/$defs/SourceGrantAssignees"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        }
+      },
+      "required": [
+        "connection_id",
+        "permissions",
+        "assignee_principals"
+      ],
+      "additionalProperties": false
+    },
+    "SourceGrant": {
+      "type": "object",
+      "properties": {
+        "grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "provider": {
+          "$ref": "#/$defs/SourceProvider"
+        },
+        "source_kind": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SourceKind"
+            },
+            {
+              "not": {
+                "const": "folder"
+              }
+            }
+          ]
+        },
+        "repository_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "permissions": {
+          "$ref": "#/$defs/SourcePermissions"
+        },
+        "status": {
+          "$ref": "#/$defs/SourceGrantStatus"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "access": {
+          "$ref": "#/$defs/SourceGrantAccess"
+        }
+      },
+      "required": [
+        "grant_id",
+        "revision",
+        "provider",
+        "source_kind",
+        "repository_label",
+        "permissions",
+        "status",
+        "expires_at",
+        "access"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "revoked"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "access": {
+                "properties": {
+                  "state": {
+                    "const": "revoked"
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "access": {
+                "not": {
+                  "properties": {
+                    "state": {
+                      "const": "revoked"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SourceGrantListPage": {
+      "type": "object",
+      "properties": {
+        "as_of_sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListCursor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrant"
+          }
+        }
+      },
+      "required": [
+        "as_of_sequence",
+        "expires_at",
+        "next_cursor",
+        "grants"
+      ],
+      "additionalProperties": false
+    },
+    "SourceGrantListQuery": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/ListCursor"
+        },
+        "limit": {
+          "$ref": "#/$defs/ListLimit"
+        },
+        "status": {
+          "$ref": "#/$defs/SourceGrantStatus"
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cursor"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "limit"
+                  ]
+                },
+                {
+                  "required": [
+                    "status"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "SourceGrantRevocation": {
+      "type": "object",
+      "properties": {
+        "grant": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/SourceGrant"
+            },
+            {
+              "properties": {
+                "status": {
+                  "const": "revoked"
+                }
+              }
+            }
+          ]
+        },
+        "revoked_binding_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "grant",
+        "revoked_binding_ids"
+      ],
+      "additionalProperties": false
+    },
+    "source_grant_createdData": {
+      "type": "object",
+      "properties": {
+        "grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "const": "1"
+        },
+        "provider": {
+          "$ref": "#/$defs/SourceProvider"
+        },
+        "source_kind": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "permissions": {
+          "$ref": "#/$defs/SourcePermissions"
+        },
+        "expires_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "access": {
+          "$ref": "#/$defs/SourceGrantAccess"
+        }
+      },
+      "required": [
+        "grant_id",
+        "revision",
+        "provider",
+        "source_kind",
+        "permissions",
+        "expires_at",
+        "access"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "access": {
+              "properties": {
+                "state": {
+                  "const": "connected"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "source_grant_created": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "source_grant.created"
+            },
+            "data": {
+              "$ref": "#/$defs/source_grant_createdData"
+            }
+          },
+          "required": [
+            "type",
+            "data"
+          ]
+        }
+      ],
+      "x-event-type": "source_grant.created",
+      "x-group": "config",
+      "description": "An operator publishes an assigned grant for one remote source.",
+      "x-work-scoped": false,
+      "x-run-scoped": false
+    },
+    "source_grant_revokedData": {
+      "type": "object",
+      "properties": {
+        "grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "reason": {
+          "$ref": "#/$defs/SourceGrantRevocationReason"
+        },
+        "revoked_binding_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "grant_id",
+        "revision",
+        "reason",
+        "revoked_binding_ids"
+      ],
+      "additionalProperties": false
+    },
+    "source_grant_revoked": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "source_grant.revoked"
+            },
+            "data": {
+              "$ref": "#/$defs/source_grant_revokedData"
+            }
+          },
+          "required": [
+            "type",
+            "data"
+          ]
+        }
+      ],
+      "x-event-type": "source_grant.revoked",
+      "x-group": "config",
+      "description": "A source grant is fenced and all linked active bindings are revoked.",
+      "x-work-scoped": false,
+      "x-run-scoped": false
+    },
+    "SourceGrantAccess": {
+      "description": "Observed state of the grant connection. Credential expiry, when known, is distinct from the authorization expiry on SourceGrant.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "connected"
+            },
+            "reason": {
+              "const": null
+            },
+            "observed_at": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "credential_expires_at": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Timestamp"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "reason",
+            "observed_at",
+            "credential_expires_at"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "reconnect_required"
+            },
+            "reason": {
+              "type": "string",
+              "enum": [
+                "credential_expired",
+                "credential_rejected",
+                "permissions_insufficient"
+              ]
+            },
+            "observed_at": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "credential_expires_at": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Timestamp"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "reason",
+            "observed_at",
+            "credential_expires_at"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "verification_unavailable"
+            },
+            "reason": {
+              "const": "provider_unavailable"
+            },
+            "observed_at": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "credential_expires_at": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Timestamp"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "state",
+            "reason",
+            "observed_at",
+            "credential_expires_at"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "const": "revoked"
+            },
+            "reason": {
+              "$ref": "#/$defs/SourceGrantRevocationReason"
+            },
+            "observed_at": {
+              "$ref": "#/$defs/Timestamp"
+            },
+            "credential_expires_at": {
+              "const": null
+            }
+          },
+          "required": [
+            "state",
+            "reason",
+            "observed_at",
+            "credential_expires_at"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SourceGrantReconnectInput": {
+      "type": "object",
+      "properties": {
+        "connection_id": {
+          "$ref": "#/$defs/Id",
+          "description": "An opaque handle to an operator-approved, versioned connection. Never send provider credentials."
+        }
+      },
+      "required": [
+        "connection_id"
+      ],
+      "additionalProperties": false
+    },
+    "source_grant_access_changedData": {
+      "type": "object",
+      "properties": {
+        "grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "access": {
+          "$ref": "#/$defs/SourceGrantAccess"
+        }
+      },
+      "required": [
+        "grant_id",
+        "revision",
+        "access"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "access": {
+              "not": {
+                "properties": {
+                  "state": {
+                    "const": "revoked"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "source_grant_access_changed": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "source_grant.access_changed"
+            },
+            "data": {
+              "$ref": "#/$defs/source_grant_access_changedData"
+            }
+          },
+          "required": [
+            "type",
+            "data"
+          ]
+        }
+      ],
+      "x-event-type": "source_grant.access_changed",
+      "x-group": "config",
+      "description": "The verified or operational access state of an active grant changes.",
+      "x-work-scoped": false,
+      "x-run-scoped": false
+    },
+    "source_grant_reconnectedData": {
+      "type": "object",
+      "properties": {
+        "grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "access": {
+          "$ref": "#/$defs/SourceGrantAccess"
+        }
+      },
+      "required": [
+        "grant_id",
+        "revision",
+        "access"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "access": {
+              "properties": {
+                "state": {
+                  "const": "connected"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "source_grant_reconnected": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "source_grant.reconnected"
+            },
+            "data": {
+              "$ref": "#/$defs/source_grant_reconnectedData"
+            }
+          },
+          "required": [
+            "type",
+            "data"
+          ]
+        }
+      ],
+      "x-event-type": "source_grant.reconnected",
+      "x-group": "config",
+      "description": "An operator verifies and reconnects an active grant to its approved upstream resource.",
+      "x-work-scoped": false,
+      "x-run-scoped": false
+    },
+    "BindingRevocationCause": {
+      "type": "string",
+      "enum": [
+        "direct",
+        "source_grant"
+      ],
+      "description": "Direct binding revocation is terminal. A source revoked by its grant can accept a new approved grant."
+    },
+    "SourceGrantReplacementInput": {
+      "type": "object",
+      "properties": {
+        "grant_id": {
+          "$ref": "#/$defs/Id",
+          "description": "A different active grant approved for the exact existing repository and path."
+        },
+        "access_mode": {
+          "$ref": "#/$defs/SourceGrantReplacementMode",
+          "description": "Defaults to preserve. replace explicitly selects a new assignee set and may reduce effective permissions."
+        },
+        "assignee_principals": {
+          "$ref": "#/$defs/SourceGrantAssignees"
+        },
+        "preview_token": {
+          "$ref": "#/$defs/SourceGrantPreviewToken"
+        }
+      },
+      "required": [
+        "grant_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "access_mode"
+            ],
+            "properties": {
+              "access_mode": {
+                "const": "replace"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "assignee_principals",
+              "preview_token"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "assignee_principals"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "source_grant_replacedData": {
+      "type": "object",
+      "properties": {
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "previous_grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "access_mode": {
+          "$ref": "#/$defs/SourceGrantReplacementMode"
+        },
+        "permissions": {
+          "$ref": "#/$defs/SourcePermissions"
+        }
+      },
+      "required": [
+        "source_binding_id",
+        "previous_grant_id",
+        "grant_id",
+        "revision"
+      ],
+      "additionalProperties": false,
+      "dependentRequired": {
+        "access_mode": [
+          "permissions"
+        ],
+        "permissions": [
+          "access_mode"
+        ]
+      }
+    },
+    "source_grant_replaced": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Envelope"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "source.grant_replaced"
+            },
+            "data": {
+              "$ref": "#/$defs/source_grant_replacedData"
+            }
+          },
+          "required": [
+            "type",
+            "data"
+          ]
+        }
+      ],
+      "x-event-type": "source.grant_replaced",
+      "x-group": "config",
+      "description": "A source fenced by its previous grant becomes usable through another approved grant under a new binding revision.",
+      "x-work-scoped": false,
+      "x-run-scoped": false
+    },
+    "SourceGrantAssignees": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?:client|operator):[A-Za-z0-9_.:-]+(?![\\s\\S])"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "SourceGrantReplacementMode": {
+      "type": "string",
+      "enum": [
+        "preserve",
+        "replace"
+      ]
+    },
+    "SourceAccessFailure": {
+      "type": "string",
+      "enum": [
+        "principal_removed",
+        "permissions_removed",
+        "authorization_unverifiable"
+      ]
+    },
+    "SourceGrantReplacementPlan": {
+      "type": "object",
+      "properties": {
+        "grant_id": {
+          "$ref": "#/$defs/Id",
+          "description": "A different active grant approved for the exact existing repository and path."
+        },
+        "access_mode": {
+          "$ref": "#/$defs/SourceGrantReplacementMode",
+          "description": "Defaults to preserve. replace explicitly selects a new assignee set and may reduce effective permissions."
+        },
+        "assignee_principals": {
+          "$ref": "#/$defs/SourceGrantAssignees"
+        }
+      },
+      "required": [
+        "grant_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "access_mode"
+            ],
+            "properties": {
+              "access_mode": {
+                "const": "replace"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "assignee_principals"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "assignee_principals"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "SourceGrantPreviewToken": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "Opaque confirmation token for the exact authorized replacement preview."
+    },
+    "SourceGrantPreviewSessionLoss": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "principals": {
+          "$ref": "#/$defs/SourceGrantAssignees"
+        }
+      },
+      "required": [
+        "session_id",
+        "principals"
+      ],
+      "additionalProperties": false
+    },
+    "SourceGrantPreviewWorkStop": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "work_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "received",
+                "classified",
+                "running",
+                "blocked",
+                "delivered",
+                "reopened"
+              ]
+            },
+            "reason": {
+              "const": "source_access_reduced"
+            },
+            "source_access_failure": {
+              "$ref": "#/$defs/SourceAccessFailure"
+            }
+          },
+          "required": [
+            "work_id",
+            "state",
+            "reason",
+            "source_access_failure"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "work_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "received",
+                "classified",
+                "running",
+                "blocked",
+                "delivered",
+                "reopened"
+              ]
+            },
+            "reason": {
+              "const": "dependency_failed"
+            },
+            "dependency_work_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "work_id",
+            "state",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SourceGrantReplacementPreview": {
+      "type": "object",
+      "properties": {
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "grant_revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "permissions": {
+          "$ref": "#/$defs/SourcePermissions"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "preview_token": {
+          "$ref": "#/$defs/SourceGrantPreviewToken"
+        },
+        "visibility": {
+          "const": "authorized_only"
+        },
+        "session_access_losses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewSessionLoss"
+          },
+          "uniqueItems": true
+        },
+        "work_stops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewWorkStop"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "source_binding_id",
+        "source_revision",
+        "grant_id",
+        "grant_revision",
+        "permissions",
+        "expires_at",
+        "preview_token",
+        "visibility",
+        "session_access_losses",
+        "work_stops"
+      ],
+      "additionalProperties": false
+    },
+    "SourceGrantPreviewRunInterruption": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "work_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "run_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "state": {
+              "const": "running"
+            },
+            "action": {
+              "const": "request_interruption"
+            }
+          },
+          "required": [
+            "work_id",
+            "run_id",
+            "state",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "work_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "run_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "state": {
+              "const": "quiescing"
+            },
+            "action": {
+              "const": "continue_quiescing"
+            }
+          },
+          "required": [
+            "work_id",
+            "run_id",
+            "state",
+            "action"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SourceGrantRevocationPreview": {
+      "type": "object",
+      "properties": {
+        "grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "grant_revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "preview_token": {
+          "$ref": "#/$defs/SourceGrantRevocationPreviewToken"
+        },
+        "visibility": {
+          "const": "authorized_only"
+        },
+        "session_access_losses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewSessionLoss"
+          },
+          "uniqueItems": true
+        },
+        "run_interruptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewRunInterruption"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "grant_id",
+        "grant_revision",
+        "expires_at",
+        "preview_token",
+        "visibility",
+        "session_access_losses",
+        "run_interruptions"
+      ],
+      "additionalProperties": false
+    },
+    "SourceGrantRevocationPreviewToken": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "Header-safe opaque confirmation token for a revocation preview.",
+      "pattern": "^[A-Za-z0-9._~-]+(?![\\s\\S])"
+    },
+    "SourceBindingRevocationPreviewToken": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "Header-safe opaque confirmation token for removing one source binding.",
+      "pattern": "^[A-Za-z0-9._~-]+(?![\\s\\S])"
+    },
+    "SourceBindingRevocationPreview": {
+      "type": "object",
+      "properties": {
+        "binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "binding_revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "preview_token": {
+          "$ref": "#/$defs/SourceBindingRevocationPreviewToken"
+        },
+        "visibility": {
+          "const": "authorized_only"
+        },
+        "session_access_losses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewSessionLoss"
+          },
+          "uniqueItems": true
+        },
+        "run_interruptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewRunInterruption"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "binding_id",
+        "binding_revision",
+        "expires_at",
+        "preview_token",
+        "visibility",
+        "session_access_losses",
+        "run_interruptions"
+      ],
+      "additionalProperties": false
+    },
+    "SourceBindingBatchRevocationPreviewToken": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "Header-safe opaque confirmation token for removing the complete selected set of source bindings.",
+      "pattern": "^[A-Za-z0-9._~-]+(?![\\s\\S])"
+    },
+    "SourceBindingRevocationTarget": {
+      "type": "object",
+      "properties": {
+        "binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        }
+      },
+      "required": [
+        "binding_id",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "SourceBindingBatchRevocationInput": {
+      "type": "object",
+      "properties": {
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceBindingRevocationTarget"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "Each source binding ID appears exactly once."
+        }
+      },
+      "required": [
+        "bindings"
+      ],
+      "additionalProperties": false
+    },
+    "SourceBindingBatchRevocationPreview": {
+      "type": "object",
+      "properties": {
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceBindingRevocationTarget"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "Each source binding ID appears exactly once."
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "preview_token": {
+          "$ref": "#/$defs/SourceBindingBatchRevocationPreviewToken"
+        },
+        "visibility": {
+          "const": "authorized_only"
+        },
+        "session_access_losses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewSessionLoss"
+          },
+          "uniqueItems": true
+        },
+        "run_interruptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewRunInterruption"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "bindings",
+        "expires_at",
+        "preview_token",
+        "visibility",
+        "session_access_losses",
+        "run_interruptions"
+      ],
+      "additionalProperties": false
+    },
+    "SourceBindingBatchRevocationReceipt": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "const": "applied"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "revoked_bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceBindingRevocationTarget"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "Each source binding ID appears exactly once."
+        }
+      },
+      "required": [
+        "command_id",
+        "status",
+        "sequence",
+        "revoked_bindings"
+      ],
+      "additionalProperties": false
+    },
+    "SourceGrantBatchReplacementTarget": {
+      "type": "object",
+      "properties": {
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "grant_id": {
+          "$ref": "#/$defs/Id",
+          "description": "A different active grant approved for the exact existing repository and path."
+        },
+        "access_mode": {
+          "$ref": "#/$defs/SourceGrantReplacementMode",
+          "description": "Defaults to preserve. replace explicitly selects a new assignee set and may reduce effective permissions."
+        },
+        "assignee_principals": {
+          "$ref": "#/$defs/SourceGrantAssignees"
+        }
+      },
+      "required": [
+        "source_binding_id",
+        "source_revision",
+        "grant_id"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "access_mode"
+            ],
+            "properties": {
+              "access_mode": {
+                "const": "replace"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "assignee_principals"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "assignee_principals"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "SourceGrantBatchReplacementInput": {
+      "type": "object",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantBatchReplacementTarget"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "Each source binding ID appears exactly once."
+        }
+      },
+      "required": [
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "SourceGrantBatchReplacementPreviewToken": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "Header-safe opaque confirmation token for the exact joint source grant replacement.",
+      "pattern": "^[A-Za-z0-9._~-]+(?![\\s\\S])"
+    },
+    "SourceGrantBatchReplacementEffect": {
+      "type": "object",
+      "properties": {
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "source_revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "grant_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "grant_revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "permissions": {
+          "$ref": "#/$defs/SourcePermissions"
+        }
+      },
+      "required": [
+        "source_binding_id",
+        "source_revision",
+        "grant_id",
+        "grant_revision",
+        "permissions"
+      ],
+      "additionalProperties": false
+    },
+    "SourceGrantBatchReplacementPreview": {
+      "type": "object",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantBatchReplacementEffect"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "Each source binding ID appears exactly once."
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "preview_token": {
+          "$ref": "#/$defs/SourceGrantBatchReplacementPreviewToken"
+        },
+        "visibility": {
+          "const": "authorized_only"
+        },
+        "session_access_losses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewSessionLoss"
+          },
+          "uniqueItems": true
+        },
+        "work_stops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewWorkStop"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "sources",
+        "expires_at",
+        "preview_token",
+        "visibility",
+        "session_access_losses",
+        "work_stops"
+      ],
+      "additionalProperties": false
+    },
+    "SourceGrantBatchReplacementResult": {
+      "type": "object",
+      "properties": {
+        "source_binding_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "revision": {
+          "$ref": "#/$defs/Counter"
+        },
+        "grant_id": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "source_binding_id",
+        "revision",
+        "grant_id"
+      ],
+      "additionalProperties": false
+    },
+    "SourceGrantBatchReplacementReceipt": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "const": "applied"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantBatchReplacementResult"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "Each source binding ID appears exactly once."
+        }
+      },
+      "required": [
+        "command_id",
+        "status",
+        "sequence",
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "SourceBatchChangeTarget": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "remove"
+            },
+            "source_binding_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "source_revision": {
+              "$ref": "#/$defs/Counter"
+            }
+          },
+          "required": [
+            "action",
+            "source_binding_id",
+            "source_revision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "replace_grant"
+            },
+            "source_binding_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "source_revision": {
+              "$ref": "#/$defs/Counter"
+            },
+            "grant_id": {
+              "$ref": "#/$defs/Id",
+              "description": "A different active grant approved for the exact existing repository and path."
+            },
+            "access_mode": {
+              "$ref": "#/$defs/SourceGrantReplacementMode",
+              "description": "Defaults to preserve. replace explicitly selects a new assignee set and may reduce effective permissions."
+            },
+            "assignee_principals": {
+              "$ref": "#/$defs/SourceGrantAssignees"
+            }
+          },
+          "required": [
+            "action",
+            "source_binding_id",
+            "source_revision",
+            "grant_id"
+          ],
+          "additionalProperties": false,
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "access_mode"
+                ],
+                "properties": {
+                  "access_mode": {
+                    "const": "replace"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "assignee_principals"
+                ]
+              },
+              "else": {
+                "not": {
+                  "required": [
+                    "assignee_principals"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "add"
+            },
+            "client_ref": {
+              "$ref": "#/$defs/Id",
+              "description": "Client-chosen identifier for this addition within the plan."
+            },
+            "source": {
+              "$ref": "#/$defs/SourceInput"
+            }
+          },
+          "required": [
+            "action",
+            "client_ref",
+            "source"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SourceBatchChangeInput": {
+      "type": "object",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceBatchChangeTarget"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "Select at least two action kinds. Existing binding IDs and addition client references must each be unique in their respective sets.",
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "contains": {
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "add"
+                      }
+                    }
+                  }
+                },
+                {
+                  "contains": {
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "remove"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "contains": {
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "add"
+                      }
+                    }
+                  }
+                },
+                {
+                  "contains": {
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "replace_grant"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "allOf": [
+                {
+                  "contains": {
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "remove"
+                      }
+                    }
+                  }
+                },
+                {
+                  "contains": {
+                    "required": [
+                      "action"
+                    ],
+                    "properties": {
+                      "action": {
+                        "const": "replace_grant"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "sources"
+      ],
+      "additionalProperties": false
+    },
+    "SourceBatchChangePreviewToken": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "Header-safe opaque confirmation token for the exact mixed source plan and impact.",
+      "pattern": "^[A-Za-z0-9._~-]+(?![\\s\\S])"
+    },
+    "SourceBatchChangeEffect": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "remove"
+            },
+            "source_binding_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "source_revision": {
+              "$ref": "#/$defs/Counter"
+            }
+          },
+          "required": [
+            "action",
+            "source_binding_id",
+            "source_revision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "replace_grant"
+            },
+            "source_binding_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "source_revision": {
+              "$ref": "#/$defs/Counter"
+            },
+            "grant_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "grant_revision": {
+              "$ref": "#/$defs/Counter"
+            },
+            "permissions": {
+              "$ref": "#/$defs/SourcePermissions"
+            }
+          },
+          "required": [
+            "action",
+            "source_binding_id",
+            "source_revision",
+            "grant_id",
+            "grant_revision",
+            "permissions"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "add"
+            },
+            "client_ref": {
+              "$ref": "#/$defs/Id",
+              "description": "Client-chosen identifier for this addition within the plan."
+            },
+            "display_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "source_kind": {
+              "$ref": "#/$defs/SourceKind"
+            },
+            "provider": {
+              "$ref": "#/$defs/SourceProvider"
+            },
+            "origin_kind": {
+              "$ref": "#/$defs/SourceOriginKind"
+            },
+            "grant_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "grant_revision": {
+              "$ref": "#/$defs/Counter"
+            },
+            "permissions": {
+              "$ref": "#/$defs/SourcePermissions"
+            }
+          },
+          "required": [
+            "action",
+            "client_ref",
+            "display_name",
+            "source_kind",
+            "provider",
+            "origin_kind"
+          ],
+          "additionalProperties": false,
+          "dependentRequired": {
+            "grant_id": [
+              "grant_revision",
+              "permissions"
+            ],
+            "grant_revision": [
+              "grant_id"
+            ],
+            "permissions": [
+              "grant_id"
+            ]
+          },
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "grant_id"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "origin_kind": {
+                    "const": "remote"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "SourceBatchChangeWorkWait": {
+      "type": "object",
+      "properties": {
+        "work_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "received",
+            "classified",
+            "running",
+            "blocked",
+            "delivered",
+            "reopened"
+          ]
+        }
+      },
+      "required": [
+        "work_id",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "SourceBatchChangePreview": {
+      "type": "object",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceBatchChangeEffect"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "Existing-source effects are ordered by binding ID, then additions by client_ref."
+        },
+        "expires_at": {
+          "$ref": "#/$defs/Timestamp"
+        },
+        "preview_token": {
+          "$ref": "#/$defs/SourceBatchChangePreviewToken"
+        },
+        "visibility": {
+          "const": "authorized_only"
+        },
+        "session_access_losses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewSessionLoss"
+          },
+          "uniqueItems": true
+        },
+        "work_stops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewWorkStop"
+          },
+          "uniqueItems": true
+        },
+        "work_waits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceBatchChangeWorkWait"
+          },
+          "uniqueItems": true
+        },
+        "run_interruptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceGrantPreviewRunInterruption"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "sources",
+        "expires_at",
+        "preview_token",
+        "visibility",
+        "session_access_losses",
+        "work_stops",
+        "work_waits",
+        "run_interruptions"
+      ],
+      "additionalProperties": false
+    },
+    "SourceBatchChangeResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "remove"
+            },
+            "source_binding_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "revision": {
+              "$ref": "#/$defs/Counter"
+            }
+          },
+          "required": [
+            "action",
+            "source_binding_id",
+            "revision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "replace_grant"
+            },
+            "source_binding_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "revision": {
+              "$ref": "#/$defs/Counter"
+            },
+            "grant_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "action",
+            "source_binding_id",
+            "revision",
+            "grant_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "const": "add"
+            },
+            "client_ref": {
+              "$ref": "#/$defs/Id",
+              "description": "Client-chosen identifier for this addition within the plan."
+            },
+            "source_binding_id": {
+              "$ref": "#/$defs/Id"
+            },
+            "revision": {
+              "const": "1"
+            },
+            "grant_id": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "action",
+            "client_ref",
+            "source_binding_id",
+            "revision"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SourceBatchChangeReceipt": {
+      "type": "object",
+      "properties": {
+        "command_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "status": {
+          "const": "applied"
+        },
+        "sequence": {
+          "$ref": "#/$defs/Counter"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SourceBatchChangeResult"
+          },
+          "minItems": 2,
+          "maxItems": 50,
+          "uniqueItems": true,
+          "description": "One result per selection entry, with new binding IDs for additions."
+        }
+      },
+      "required": [
+        "command_id",
+        "status",
+        "sequence",
+        "sources"
+      ],
+      "additionalProperties": false
     }
   },
   "x-work-transitions": [
@@ -8049,7 +13534,7 @@
       ],
       "event": "work.classified",
       "to": "classified",
-      "rule": "Freeze class and acceptance criteria; resolve an immutable base commit."
+      "rule": "Freeze class and acceptance criteria and resolve an immutable base revision."
     },
     {
       "from": [
@@ -8107,7 +13592,7 @@
       ],
       "event": "work.reopened",
       "to": "reopened",
-      "rule": "Unmerged delivery changed, plan changed or a human gate rejected the candidate; a new run must evaluate it."
+      "rule": "Delivery, plan, gate rejection or a changed prerequisite invalidates the candidate."
     },
     {
       "from": [
@@ -8133,7 +13618,7 @@
       ],
       "event": "work.failed",
       "to": "failed",
-      "rule": "Execution, budget, policy, an expired blocking escalation, closure of the delivered candidate without merge, or a merge of a revision that is not the delivered candidate ends the work."
+      "rule": "Execution, budget, policy, an expired blocking escalation, closure of the delivered candidate, or early external application that prevents acceptance ends the work. A terminally unsuccessful prerequisite also ends dependent work. Grant replacement can end work whose original source authority no longer suffices."
     }
   ],
   "x-terminal-work-states": [

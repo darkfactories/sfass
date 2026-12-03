@@ -34,7 +34,7 @@
             }
           }
         },
-        "description": "Return the factory descriptor, including supported scopes for every available core operation. SSE and subscription operations depend on the declared event delivery options. The descriptor lists factory capabilities independently of an individual caller grant. Disclose the factory hosting and permitted model inference placements independently."
+        "description": "Return the factory descriptor, including supported scopes for every available core operation. SSE and subscription operations depend on the declared event delivery options. The descriptor lists factory capabilities independently of an individual caller grant. Disclose the factory hosting and permitted model inference placements independently. The optional interaction profile advertises its media types and requires factory and session SSE. The descriptor advertises supported source and review workflow kinds."
       }
     },
     "/v0/bindings": {
@@ -133,7 +133,7 @@
             }
           }
         },
-        "description": "Register a source, runner, model inference, MCP or other binding. A model binding points to an inference service. An mcp binding points to an operator-approved HTTPS MCP endpoint. Bound calls remain subject to work policy. Registering kind mcp returns 409 mcp_unavailable when profiles.mcp is absent or false."
+        "description": "Register a source, runner, model inference, MCP or other binding. A model binding points to an inference service. An mcp binding points to an operator-approved HTTPS MCP endpoint. Bound calls remain subject to work policy. Registering kind mcp returns 409 mcp_unavailable when profiles.mcp is absent or false. A source binding may declare source_kind git, svn or an adapter kind advertised by the descriptor."
       },
       "get": {
         "operationId": "get__v0_bindings",
@@ -319,8 +319,18 @@
           },
           {
             "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "SFaaS-Preview-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/SourceBindingRevocationPreviewToken"
+            },
+            "description": "Required for a binding of kind source. Use the unexpired preview token for this exact binding removal. Omit for other binding kinds."
           }
-        ]
+        ],
+        "description": "Permanently revoke the binding. An existing grant-induced fence can also be made permanent using its current revision. Source removal requires SFaaS-Preview-Token from the binding revocation preview. Returns 409 binding_revocation_preview_stale if the preview expires or its impact changes. Other binding kinds use the ordinary conditional revocation."
       }
     },
     "/v0/policy": {
@@ -568,6 +578,9 @@
           "413": {
             "$ref": "#/components/responses/Error413"
           },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
           "422": {
             "$ref": "#/components/responses/Error422Repair"
           },
@@ -615,7 +628,1162 @@
             }
           }
         },
-        "description": "Intake under current policy. Validate optional repair_of before durable intake. Malformed input returns 400. A subject outside the caller's read authorization returns 403. A well-formed but unknown or ineligible subject within the authorized namespace, or a source binding mismatch, returns 422 invalid_repair_subject. These failures create no work item or work events. Valid intake returns 201 and a separate work ID, receipt time and authorized budget. A scheduler can submit normal work from an authorized client. Use a distinct Idempotency-Key per scheduled occurrence and reuse it for retries."
+        "description": "Intake under current policy. Validate optional repair_of before durable intake. Malformed input returns 400. A subject outside the caller's read authorization returns 403. A well-formed but unknown or ineligible subject within the authorized namespace, or a source binding mismatch, returns 422 invalid_repair_subject. These failures create no work item or work events. Valid intake returns 201 and a separate work ID, receipt time and authorized budget. A scheduler can submit normal work from an authorized client. Use a distinct Idempotency-Key per scheduled occurrence and reuse it for retries. With profiles.interaction, an optional interaction input atomically attaches the initial prompt to a session workspace and requires sessions:write. Unsupported media returns 415. Without the profile, interaction returns 409. Use the session work-groups endpoint to attach one prompt to several work items. On a grant-backed source, source_permissions optionally narrows the source permissions pinned for this work."
+      },
+      "get": {
+        "operationId": "listWork",
+        "summary": "List authorized work",
+        "description": "Filter by source binding, lifecycle state or session. The factory filters before stable pagination. The session filter requires the interaction profile and session read access. An expired cursor returns 410. The group_id filter requires the interaction profile and authorized group access.",
+        "x-required-scope": "work:read",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListCursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListLimit"
+            }
+          },
+          {
+            "name": "source_binding_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/WorkState"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "group_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "work:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List authorized work",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/WorkListPage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v0/sessions": {
+      "get": {
+        "operationId": "listSessions",
+        "summary": "List authorized sessions",
+        "description": "List authorized sessions using server-side pagination and optional single or multiple source bindings. A workspace path applies within the selected bindings. A grant replacement that removes access can invalidate the pagination view.",
+        "x-required-scope": "sessions:read",
+        "x-sfaas-profile": "interaction",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListCursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListLimit"
+            }
+          },
+          {
+            "name": "source_binding_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "workspace_path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/WorkspacePath"
+            }
+          },
+          {
+            "name": "source_binding_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "schema.json#/$defs/Id"
+              },
+              "minItems": 1,
+              "maxItems": 50,
+              "uniqueItems": true
+            },
+            "description": "Repeat once per source. Mutually exclusive with source_binding_id.",
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "source_match",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "all"
+              ]
+            },
+            "description": "Match any requested binding by default, or all requested bindings. Requires source_binding_ids."
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "sessions:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List authorized sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SessionListPage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSession",
+        "summary": "Create a session with one or more workspaces",
+        "description": "Validate every authorized source binding and canonical path before creating the session. Membership is fixed for this draft. With source management, a workspace can select a source_ref_id or exact base_sha, or resolve the current default.",
+        "x-required-scope": "sessions:write",
+        "x-sfaas-profile": "interaction",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "sessions:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Create a session with one or more workspaces",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Session"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SessionInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/sessions/{session_id}": {
+      "get": {
+        "operationId": "getSession",
+        "summary": "Read one session",
+        "description": "Read session metadata and its workspace membership.",
+        "x-required-scope": "sessions:read",
+        "x-sfaas-profile": "interaction",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "sessions:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Session"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v0/sessions/{session_id}/work-groups": {
+      "post": {
+        "operationId": "createWorkGroup",
+        "summary": "Submit one prompt for multiple repositories",
+        "description": "Durably attach one prompt and all work items to an authorized session. The source bindings must be distinct. Requires both sessions:write and work:write. Optional depends_on edges refer to member source binding IDs. Cycles, unknown or self dependencies return 409 invalid_dependency_graph. The pinned base of every selected workspace is resolved together at intake. Grant-backed member inputs can pin narrower source_permissions.",
+        "x-required-scope": "sessions:write",
+        "x-sfaas-profile": "interaction",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "sessions:write",
+              "work:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Submit one prompt for multiple repositories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/WorkGroup"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/WorkGroupInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/sessions/{session_id}/work-groups/{group_id}": {
+      "get": {
+        "operationId": "getWorkGroup",
+        "summary": "Read grouped work, deliveries and acceptance",
+        "description": "Return group membership, direct dependencies, current reviewable deliveries and immutable acceptance, if any. Requires sessions:read and work:read on every member.",
+        "x-required-scope": "sessions:read",
+        "x-sfaas-profile": "interaction",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "sessions:read",
+              "work:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read grouped work, deliveries and acceptance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/WorkGroup"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v0/sessions/{session_id}/work-groups/{group_id}/accept": {
+      "post": {
+        "operationId": "acceptWorkGroup",
+        "summary": "Accept an exact set of repository deliveries",
+        "description": "Atomically accept all group deliveries after verifying every gate, current candidate, dependency pin and integration report. Requires decisions:write, sessions:write and work:read.",
+        "x-required-scope": "decisions:write",
+        "x-sfaas-profile": "interaction",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "name": "group_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "decisions:write",
+              "sessions:write",
+              "work:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Accept an exact set of repository deliveries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/WorkGroupAcceptance"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/WorkGroupAcceptInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/sessions/{session_id}/messages": {
+      "get": {
+        "operationId": "listSessionMessages",
+        "summary": "List message summaries",
+        "description": "Read an immutable paginated view of authorized message summaries and its session event cursor.",
+        "x-required-scope": "sessions:read",
+        "x-sfaas-profile": "interaction",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListCursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListLimit"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "sessions:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List message summaries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SessionMessageListPage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postSessionMessage",
+        "summary": "Comment or queue an instruction",
+        "description": "A comment names an authorized response in this session. An instruction requires a verified human, work:write and the exact active work and run. The operation records the instruction as queued before returning; a stale run returns 409. Instructions accept the same text and advertised media parts as initial prompts.",
+        "x-required-scope": "sessions:write",
+        "x-sfaas-profile": "interaction",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "sessions:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Comment or queue an instruction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SessionMessageSummary"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SessionMessageInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/sessions/{session_id}/messages/{message_id}": {
+      "get": {
+        "operationId": "getSessionMessage",
+        "summary": "Read a message and its parts",
+        "description": "Return the authorized message and its bounded content. Fetch individual messages to retrieve media.",
+        "x-required-scope": "sessions:read",
+        "x-sfaas-profile": "interaction",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "sessions:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a message and its parts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SessionMessage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v0/sessions/{session_id}/events/stream": {
+      "get": {
+        "operationId": "streamSessionEvents",
+        "summary": "Replay and follow session updates",
+        "description": "Replay session metadata after the supplied session cursor and follow live commits. Last-Event-ID wins over after. The SSE id is sequence; data is a SessionEvent. Session cursors are unrelated to the factory CloudEvents cursor.",
+        "x-required-scope": "sessions:read",
+        "x-sfaas-profile": "interaction",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/Counter"
+            }
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "schema": {
+              "$ref": "schema.json#/$defs/Counter"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "sessions:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replay and follow session updates",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SessionEvent"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
       }
     },
     "/v0/work/{work_id}": {
@@ -934,7 +2102,7 @@
             }
           }
         },
-        "description": "Approve or reject an individual human gate, or explicitly accept delivered work. For a human acceptance, append work.accepted and a verified human.touch naming that acceptance_id and sharing the command ID in one transaction. A gate approval does not grant acceptance. Reject acceptance of a closed target with 409."
+        "description": "Approve or reject an individual human gate, or explicitly accept delivered work. For a human acceptance, append work.accepted and a verified human.touch naming that acceptance_id and sharing the command ID in one transaction. A gate approval does not grant acceptance. Reject acceptance of a closed target with 409. An accept decision for grouped work returns 409 group_acceptance_required. Human gate decisions still use this operation."
       }
     },
     "/v0/escalations/{escalation_id}/answer": {
@@ -1380,7 +2548,7 @@
             }
           }
         },
-        "description": "Report an external source observation. A verified merge of a retained historical revision is valid when its observed_at precedes the source update that superseded it. The merge pins acceptance_id_at_merge and the measurement plan without rewinding the latest head. Unknown revisions, mismatched heads, inconsistent source ordering and conflicting merges return 409. Identical repeated observations do not emit another event. Verify an unmerged closure against the latest known head. It is final; closing the delivered candidate atomically fails the work with reason delivery_closed. An existing acceptance remains immutable. Conflicting observations for a closed delivery return 409."
+        "description": "Report an external source observation. A verified merge of a retained historical revision is valid when its observed_at precedes the source update that superseded it. The merge pins acceptance_id_at_merge and the measurement plan without rewinding the latest head. Unknown revisions, mismatched heads, inconsistent source ordering and conflicting merges return 409. Identical repeated observations do not emit another event. Verify an unmerged closure against the latest known head. It is final; closing the delivered candidate atomically fails the work with reason delivery_closed. An existing acceptance remains immutable. Conflicting observations for a closed delivery return 409. For a review artifact, merged records a verified external application to the source of record."
       }
     },
     "/v0/signals": {
@@ -2182,7 +3350,8 @@
               "default": 100
             }
           }
-        ]
+        ],
+        "description": "If authorization changes between pages, return 403 snapshot_access_changed."
       }
     },
     "/v0/subscriptions": {
@@ -2909,6 +4078,2757 @@
           }
         ]
       }
+    },
+    "/v0/sources": {
+      "get": {
+        "operationId": "listSources",
+        "summary": "List registered sources",
+        "x-required-scope": "bindings:read",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListCursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListLimit"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List registered sources",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceListPage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "registerSource",
+        "summary": "Register a remote repository, local folder or imported snapshot",
+        "x-required-scope": "bindings:write",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Register a remote repository, local folder or imported snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Source"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Quoted decimal revision for an If-Match precondition."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceInput"
+              }
+            }
+          }
+        },
+        "description": "undefined A grant-backed remote origin takes only grant_id. The factory checks assignment, provider, source kind and current upstream access before creating the binding."
+      }
+    },
+    "/v0/sources/{source_binding_id}": {
+      "get": {
+        "operationId": "getSource",
+        "summary": "Read a registered source and its default ref",
+        "x-required-scope": "bindings:read",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "source_binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a registered source and its default ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Source"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Quoted decimal revision for an If-Match precondition."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v0/sources/{source_binding_id}/refs": {
+      "get": {
+        "operationId": "listSourceRefs",
+        "summary": "List source refs visible to the factory",
+        "x-required-scope": "bindings:read",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "source_binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListCursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListLimit"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "factory",
+                "upstream"
+              ]
+            },
+            "description": "Filter factory-local or upstream refs."
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "branch",
+                "tag",
+                "path",
+                "snapshot"
+              ]
+            },
+            "description": "Filter by ref kind."
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List source refs visible to the factory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceRefListPage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSourceRef",
+        "summary": "Create a factory-local branch or capture a local folder snapshot",
+        "x-required-scope": "bindings:write",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "source_binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Create a factory-local branch or capture a local folder snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceRefChangeReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceRefInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/sources/{source_binding_id}/refs/{ref_id}": {
+      "delete": {
+        "operationId": "deleteSourceRef",
+        "summary": "Remove a factory-local ref",
+        "x-required-scope": "bindings:write",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "source_binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "ref_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remove a factory-local ref",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Source"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Quoted decimal revision for an If-Match precondition."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/v0/sources/{source_binding_id}/default-ref": {
+      "put": {
+        "operationId": "setSourceDefaultRef",
+        "summary": "Select the default ref for future workspaces",
+        "x-required-scope": "bindings:write",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "source_binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Select the default ref for future workspaces",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Source"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Quoted decimal revision for an If-Match precondition."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceDefaultRefInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/source-imports": {
+      "post": {
+        "operationId": "uploadSourceArchive",
+        "summary": "Import a ZIP folder snapshot",
+        "x-required-scope": "bindings:write",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "SFaaS-Archive-Hash",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Hash"
+            },
+            "description": "SHA-256 of exact compressed request bytes."
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Import a ZIP folder snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceImport"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/zip": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    },
+    "/v0/sessions/{session_id}/workspaces/ref": {
+      "put": {
+        "operationId": "selectSessionWorkspaceRef",
+        "summary": "Pin a source version for future work in an existing workspace",
+        "x-required-scope": "sessions:write",
+        "x-sfaas-profile": "interaction",
+        "x-sfaas-requires-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "sessions:write",
+              "bindings:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pin a source version for future work in an existing workspace",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SessionWorkspaceSelections"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Quoted decimal revision for an If-Match precondition."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SessionWorkspaceSelectionInput"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getSessionWorkspaceSelections",
+        "summary": "Read workspace selections and their revision",
+        "description": "Read the pinned workspace selections for conditional updates.",
+        "x-required-scope": "sessions:read",
+        "x-sfaas-profile": "interaction",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "sessions:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read workspace selections and their revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SessionWorkspaceSelections"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Quoted decimal revision for an If-Match precondition."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-sfaas-requires-profile": "source_management"
+      }
+    },
+    "/v0/source-grants": {
+      "get": {
+        "operationId": "listSourceGrants",
+        "summary": "List authorized source grants",
+        "x-required-scope": "source-grants:read",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListCursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/ListLimit"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "schema.json#/$defs/SourceGrantStatus"
+            },
+            "description": "Filter by state. The default is active. Continuations supply cursor only."
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "source-grants:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List authorized source grants",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceGrantListPage"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error410"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-sfaas-requires-capability": "private_access",
+        "description": "List grants assigned for use or management by the principal. Filter and authorize before pagination. The active filter includes grants that need reconnection or have temporary verification failures."
+      },
+      "post": {
+        "operationId": "publishSourceGrant",
+        "summary": "Publish an assigned source grant",
+        "x-required-scope": "source-grants:write",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "source-grants:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Publish an assigned source grant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceGrant"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Quoted decimal revision for an If-Match precondition."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceGrantInput"
+              }
+            }
+          }
+        },
+        "x-sfaas-requires-capability": "private_access",
+        "description": "The operator publishes a grant for one preconfigured repository connection, assigning permissions and principals. The connection ID is an opaque handle. Never send provider credentials."
+      }
+    },
+    "/v0/source-grants/{grant_id}": {
+      "get": {
+        "operationId": "getSourceGrant",
+        "summary": "Read one source grant and its revision",
+        "x-required-scope": "source-grants:read",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "source-grants:read"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one source grant and its revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceGrant"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Quoted decimal revision for an If-Match precondition."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-sfaas-requires-capability": "private_access",
+        "description": "Read an assigned grant. Only authorized metadata is returned. Includes the recorded access state, distinct from grant lifecycle status."
+      },
+      "delete": {
+        "operationId": "revokeSourceGrant",
+        "summary": "Revoke one grant and fence its linked bindings",
+        "x-required-scope": "source-grants:write",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          },
+          {
+            "name": "SFaaS-Preview-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/SourceGrantRevocationPreviewToken"
+            },
+            "description": "The unexpired preview token for this exact grant revocation."
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "source-grants:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Revoke one grant and fence its linked bindings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceGrantRevocation"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-sfaas-requires-capability": "private_access",
+        "description": "Use the grant revision in If-Match. Commit a local fence and revoke all linked active bindings before returning. The provider grant is managed separately by its provider administrator. Manual revocation requires SFaaS-Preview-Token. If the preview expires or the impact changes, return 409 source_grant_revocation_preview_stale without applying the command."
+      }
+    },
+    "/v0/source-grants/{grant_id}/connection": {
+      "put": {
+        "operationId": "reconnectSourceGrant",
+        "summary": "Verify and reconnect an active private source grant",
+        "x-required-scope": "source-grants:write",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "source-grants:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the connected grant and its current revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceGrant"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Quoted decimal revision for an If-Match precondition."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "x-sfaas-requires-capability": "private_access",
+        "description": "Replace or reverify the operator-approved connection for the same provider instance, repository and path. Preserves the grant and linked source binding IDs. Use the existing grant revision in If-Match. Returns 409 source_grant_reconnect_ineligible for a revoked or expired grant or an incompatible approved connection.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceGrantReconnectInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/sources/{source_binding_id}/grant": {
+      "put": {
+        "operationId": "replaceBindingSourceGrant",
+        "summary": "Attach a new grant to an existing fenced source",
+        "x-required-scope": "bindings:write",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "source_binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the existing source with its new grant and binding revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/Source"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+                },
+                "description": "Quoted decimal revision for an If-Match precondition."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceGrantReplacementInput"
+              }
+            }
+          }
+        },
+        "description": "Preserve the source binding ID, refs, workspace pins and history. Requires If-Match with the current source revision and authorization to manage the source and use the proposed grant. Returns 409 source_grant_replacement_ineligible when the binding was directly revoked or the replacement grant is ineligible. access_mode defaults to preserve. In replace mode, provide an explicitly approved assignee list. Effective permissions are capped by the previous source permissions and membership in the new grant does not transfer historical access. replace mode requires a preview_token from the preview operation. An expired or changed preview returns 409 source_grant_preview_stale without applying the plan.",
+        "x-sfaas-requires-capability": "private_access"
+      }
+    },
+    "/v0/sources/{source_binding_id}/grant/preview": {
+      "post": {
+        "operationId": "previewBindingSourceGrant",
+        "summary": "Preview the impact of a source grant replacement",
+        "x-required-scope": "bindings:write",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "source_binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized impact and expiring confirmation token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceGrantReplacementPreview"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceGrantReplacementPlan"
+              }
+            }
+          }
+        },
+        "description": "Return only authorized session access losses and work stops. The confirmation token is tied to this caller, replacement plan and the current impact. This operation keeps source and work state intact.",
+        "x-sfaas-requires-capability": "private_access",
+        "x-sfaas-read-only": true
+      }
+    },
+    "/v0/source-grants/{grant_id}/revocation/preview": {
+      "post": {
+        "operationId": "previewSourceGrantRevocation",
+        "summary": "Preview the impact of revoking a source grant",
+        "x-required-scope": "source-grants:write",
+        "x-sfaas-profile": "source_management",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "source-grants:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized revocation impact and expiring confirmation token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceGrantRevocationPreview"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "Read-only evaluation of session access losses and affected active runs. No source, grant, or work mutations occur.",
+        "x-sfaas-requires-capability": "private_access",
+        "x-sfaas-read-only": true
+      }
+    },
+    "/v0/bindings/{binding_id}/revocation/preview": {
+      "post": {
+        "operationId": "previewSourceBindingRevocation",
+        "summary": "Preview the impact of removing one source binding",
+        "x-required-scope": "bindings:write",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "binding_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/Id"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"(0|[1-9][0-9]{0,19})\"$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized single-source removal impact and expiring confirmation token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceBindingRevocationPreview"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error412"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "428": {
+            "$ref": "#/components/responses/Error428"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "Read-only evaluation of session access losses and affected active runs when removing the addressed source binding. The grant and sibling bindings retain their authorization.",
+        "x-sfaas-read-only": true
+      }
+    },
+    "/v0/bindings/revocations/preview": {
+      "post": {
+        "operationId": "previewSourceBindingBatchRevocation",
+        "summary": "Preview removal of several selected source bindings",
+        "x-required-scope": "bindings:write",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized joint impact and expiring confirmation token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceBindingBatchRevocationPreview"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "Calculate joint session access losses and affected active runs for the exact selection. Binding revisions are provided in the body. This read-only operation changes no state.",
+        "x-sfaas-read-only": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceBindingBatchRevocationInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/bindings/revocations": {
+      "post": {
+        "operationId": "revokeSourceBindingBatch",
+        "summary": "Remove the full previewed source selection atomically",
+        "x-required-scope": "bindings:write",
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One receipt covering all revoked bindings and their resulting revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceBindingBatchRevocationReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "SFaaS-Preview-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/SourceBindingBatchRevocationPreviewToken"
+            },
+            "description": "The unexpired preview token for this exact source selection and impact."
+          }
+        ],
+        "description": "Confirm the exact previewed selection in one transaction. Send selected binding IDs and revisions in the body and SFaaS-Preview-Token in the header. Returns 409 binding_batch_revocation_preview_stale if the preview or any selected revision or impact changes.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceBindingBatchRevocationInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v0/sources/grant-replacements/preview": {
+      "post": {
+        "operationId": "previewSourceGrantBatchReplacement",
+        "summary": "Preview the joint impact of replacing source grants",
+        "x-required-scope": "bindings:write",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized joint replacement impact and expiring confirmation token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceGrantBatchReplacementPreview"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "Calculate authorized session losses and work stops for the exact selected source and grant assignments. Source revisions are provided in the body. This read-only operation changes no state.",
+        "x-sfaas-read-only": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceGrantBatchReplacementInput"
+              }
+            }
+          }
+        },
+        "x-sfaas-profile": "source_management",
+        "x-sfaas-requires-capability": "private_access"
+      }
+    },
+    "/v0/sources/grant-replacements": {
+      "post": {
+        "operationId": "replaceSourceGrantBatch",
+        "summary": "Replace all source grants in the previewed selection atomically",
+        "x-required-scope": "bindings:write",
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One receipt covering all changed sources, their new revisions and grant IDs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceGrantBatchReplacementReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "SFaaS-Preview-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/SourceGrantBatchReplacementPreviewToken"
+            },
+            "description": "An unexpired preview token for this exact batch replacement and impact."
+          }
+        ],
+        "description": "Confirm the exact previewed source and grant assignments in one transaction. Send SFaaS-Preview-Token and the same plans and source revisions. A changed revision, plan or impact returns 409 source_grant_batch_preview_stale.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceGrantBatchReplacementInput"
+              }
+            }
+          }
+        },
+        "x-sfaas-profile": "source_management",
+        "x-sfaas-requires-capability": "private_access"
+      }
+    },
+    "/v0/sources/changes/preview": {
+      "post": {
+        "operationId": "previewMixedSourceChanges",
+        "summary": "Preview joint source additions, removals and grant replacements",
+        "x-required-scope": "bindings:write",
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized joint impact and expiring confirmation token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceBatchChangePreview"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "Compute one authorized view of session losses, terminal work stops, waiting work and run interruptions. The read-only request makes no state changes. Additions use ordinary SourceInput and a client_ref that the receipt maps to a new binding ID. Preview registers no source and consumes no import.",
+        "x-sfaas-read-only": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceBatchChangeInput"
+              }
+            }
+          }
+        },
+        "x-sfaas-profile": "source_management",
+        "x-sfaas-requires-capability": "private_access"
+      }
+    },
+    "/v0/sources/changes": {
+      "post": {
+        "operationId": "applyMixedSourceChanges",
+        "summary": "Confirm all previewed source changes atomically",
+        "x-required-scope": "bindings:write",
+        "security": [
+          {
+            "oauth2": [
+              "bindings:write"
+            ]
+          },
+          {
+            "mtls": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One receipt covering every change and new binding revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "schema.json#/$defs/SourceBatchChangeReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "const": "no-store"
+                },
+                "description": "Do not share-cache authenticated state or event responses."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "406": {
+            "$ref": "#/components/responses/Error406"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "SFaaS-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "0.1"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/HumanContext"
+          },
+          {
+            "name": "SFaaS-Preview-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "$ref": "schema.json#/$defs/SourceBatchChangePreviewToken"
+            },
+            "description": "Unexpired token for this exact mixed source plan and joint impact."
+          }
+        ],
+        "description": "Confirm the exact mixed plan with SFaaS-Preview-Token. A changed action, revision, authorization, registration fact or impact returns 409 source_batch_change_preview_stale. On success, update the selected bindings, register additions and consume their imports in one transaction. Each addition's client_ref is mapped to a fresh binding ID in the receipt.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "schema.json#/$defs/SourceBatchChangeInput"
+              }
+            }
+          }
+        },
+        "x-sfaas-profile": "source_management",
+        "x-sfaas-requires-capability": "private_access"
+      }
     }
   },
   "components": {
@@ -2936,7 +6856,11 @@
               "waivers:write": "Waive a waivable gate as a verified human; not implied by decisions:write",
               "bindings:read": "List bindings and their revisions",
               "subscriptions:read": "List event subscriptions and their revisions",
-              "signals:read": "Read signals the principal submitted or is assigned to attribute"
+              "signals:read": "Read signals the principal submitted or is assigned to attribute",
+              "sessions:read": "Read authorized sessions, their messages and live updates.",
+              "sessions:write": "Create sessions or submit comments and instructions on authorized work.",
+              "source-grants:read": "Read source grants assigned to the caller.",
+              "source-grants:write": "Publish or revoke source grants under an assigned operator connection."
             }
           }
         }
@@ -3110,6 +7034,16 @@
           "application/problem+json": {
             "schema": {
               "$ref": "schema.json#/$defs/InvalidRepairProblem"
+            }
+          }
+        }
+      },
+      "Error415": {
+        "description": "An interaction media type is unsupported.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "schema.json#/$defs/Problem"
             }
           }
         }
