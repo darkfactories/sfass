@@ -2555,6 +2555,7 @@
       "post": {
         "operationId": "post__v0_signals",
         "summary": "Record downstream evidence",
+        "description": "Require an external observer assigned in the subject's pinned MeasurementPlan. Verify the original downstream record in an operator-approved system of record. Return 409 unverified_signal_evidence when evidence fails verification.",
         "x-required-scope": "signals:write",
         "security": [
           {
@@ -2653,6 +2654,7 @@
       "post": {
         "operationId": "post__v0_signals_signal_id_attribution",
         "summary": "Confirm, dismiss or correct attribution",
+        "description": "Require an authenticated and assigned external attribution principal in the subject's pinned MeasurementPlan. For a relayed human decision, require both identities in that roster and verify the human attestation. Confirmations cite the original signal reference and verify the defect against the exact subject revision. Return 409 unverified_signal_evidence when evidence fails verification. Commit any required escape event with the decision.",
         "x-required-scope": "signals:attribute",
         "security": [
           {
@@ -4004,6 +4006,7 @@
       "get": {
         "operationId": "get__v0_acceptances_acceptance_id",
         "summary": "Read one immutable acceptance",
+        "description": "Read the exact accepted target, pinned measurement plan, and frozen pass or waiver for each gate required by the accepted run.",
         "x-required-scope": "work:read",
         "security": [
           {

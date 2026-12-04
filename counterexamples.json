@@ -1491,6 +1491,14 @@
           "time"
         ],
         "value": "2026-12-01T10:00:01Z"
+      },
+      {
+        "path": [
+          "signals",
+          2,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:01Z"
       }
     ]
   },
@@ -1506,6 +1514,14 @@
         "path": [
           "escapes",
           1,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:01Z"
+      },
+      {
+        "path": [
+          "signals",
+          2,
           "time"
         ],
         "value": "2026-12-01T10:00:01Z"
@@ -1525,6 +1541,14 @@
         "path": [
           "escapes",
           1,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:00Z"
+      },
+      {
+        "path": [
+          "signals",
+          2,
           "time"
         ],
         "value": "2026-12-01T10:00:00Z"
@@ -2025,6 +2049,22 @@
             "commandid": "cmd_obs_1"
           }
         ]
+      },
+      {
+        "path": [
+          "signals",
+          0,
+          "principal"
+        ],
+        "value": "client:previous"
+      },
+      {
+        "path": [
+          "signals",
+          0,
+          "actor"
+        ],
+        "value": "client:previous"
       }
     ]
   },
@@ -3342,10 +3382,14 @@
                 "human_observers": [
                   "client:ui",
                   "operator:audit"
+                ],
+                "attribution_principals": [
+                  "client:quality"
                 ]
               },
               "run_id": "run_group_web_1",
-              "group_acceptance_id": "gacc_checkout"
+              "group_acceptance_id": "gacc_checkout",
+              "gates": []
             },
             "commandid": "cmd_group_accept",
             "runid": "run_group_web_1"
@@ -3446,10 +3490,14 @@
                 "human_observers": [
                   "client:ui",
                   "operator:audit"
+                ],
+                "attribution_principals": [
+                  "client:quality"
                 ]
               },
               "run_id": "run_group_payments_1",
-              "group_acceptance_id": "gacc_checkout"
+              "group_acceptance_id": "gacc_checkout",
+              "gates": []
             },
             "commandid": "cmd_group_accept",
             "runid": "run_group_payments_1"
@@ -13193,5 +13241,594 @@
       }
     ],
     "expected_error": "previewed absence of a default ref"
+  },
+  {
+    "name": "A pending reviewer waiver carries no disclosure",
+    "schema": "Event",
+    "fixture": "waived_gate",
+    "valid": true
+  },
+  {
+    "name": "An invalidated pending reviewer waiver retains its exception without a reviewer",
+    "schema": "GateState",
+    "fixture": "invalidated_reviewer_waiver",
+    "valid": true
+  },
+  {
+    "name": "A pending reviewer waiver cannot invent a reviewer",
+    "schema": "Event",
+    "fixture": "waived_gate",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "reviewer"
+        ],
+        "value": {
+          "agent_id": "reviewer-1",
+          "agent_config_hash": "sha256:5d1c0a3f8e2b47c69a0e1f3d2b4c6a8e0f1d3b5c7a9e1f3d5b7c9a1e3f5d7b9c",
+          "models": [
+            "review-model-b"
+          ],
+          "independence": "separate_model",
+          "step_ids": [
+            "step_review"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "An invalidated pending reviewer waiver cannot invent a reviewer",
+    "schema": "GateState",
+    "fixture": "invalidated_reviewer_waiver",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "reviewer"
+        ],
+        "value": {
+          "agent_id": "reviewer-1",
+          "agent_config_hash": "sha256:5d1c0a3f8e2b47c69a0e1f3d2b4c6a8e0f1d3b5c7a9e1f3d5b7c9a1e3f5d7b9c",
+          "models": [
+            "review-model-b"
+          ],
+          "independence": "separate_model",
+          "step_ids": [
+            "step_review"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "A failed reviewer waiver retains its reviewer disclosure",
+    "schema": "Event",
+    "fixture": "waived_gate",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "waived_verdict"
+        ],
+        "value": "fail"
+      }
+    ]
+  },
+  {
+    "name": "A reviewer disclosure identifies the steps behind the verdict",
+    "schema": "Event",
+    "fixture": "event",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "reviewer",
+          "step_ids"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "An internal system identity cannot submit an attribution",
+    "schema": "Event",
+    "fixture": "merge_context/signals/1",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "principal"
+        ],
+        "value": "system"
+      }
+    ]
+  },
+  {
+    "name": "An escape event names its causal attribution",
+    "schema": "Event",
+    "fixture": "unaccepted_escape",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "causationid"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "A report rejects an escape following a dismissal",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "context_changes": [
+      {
+        "path": [
+          "signals",
+          1,
+          "data",
+          "verdict"
+        ],
+        "value": "dismissed"
+      }
+    ],
+    "expected_error": "Escape event must cite the current confirmed attribution"
+  },
+  {
+    "name": "The claimed external actor cannot replace the authenticated attribution principal",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "context_changes": [
+      {
+        "path": [
+          "signals",
+          1,
+          "principal"
+        ],
+        "value": "client:factory_service"
+      }
+    ],
+    "expected_error": "authenticated external decision authority"
+  },
+  {
+    "name": "A confirmation cannot substitute a factory report for the system-of-record reference",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "context_changes": [
+      {
+        "path": [
+          "signals",
+          1,
+          "data",
+          "evidence_refs"
+        ],
+        "value": [
+          "https://factory.example.com/self-report/1"
+        ]
+      }
+    ],
+    "expected_error": "original system-of-record evidence"
+  },
+  {
+    "name": "An observer outside the pinned plan cannot supply the source signal",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "context_changes": [
+      {
+        "path": [
+          "signals",
+          0,
+          "principal"
+        ],
+        "value": "client:unassigned"
+      }
+    ],
+    "expected_error": "observer pinned to the subject"
+  },
+  {
+    "name": "An escape cannot name a different evidence target",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "context_changes": [
+      {
+        "path": [
+          "escapes",
+          0,
+          "data",
+          "target",
+          "head_sha"
+        ],
+        "value": "dddddddddddddddddddddddddddddddddddddddd"
+      }
+    ],
+    "expected_error": "exact unaccepted merge revision and head"
+  },
+  {
+    "name": "A report rejects a confirmation recorded after its escape",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "context_changes": [
+      {
+        "path": [
+          "signals",
+          1,
+          "time"
+        ],
+        "value": "2026-12-01T10:00:02Z"
+      }
+    ],
+    "expected_error": "current confirmed attribution"
+  },
+  {
+    "name": "An escape cannot move the source incident into another window",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "context_changes": [
+      {
+        "path": [
+          "escapes",
+          0,
+          "data",
+          "observed_at"
+        ],
+        "value": "2026-10-01T11:00:01Z"
+      }
+    ],
+    "expected_error": "original source observation time"
+  },
+  {
+    "name": "A report rejects an escape linked to another attribution event",
+    "valid": false,
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "context_changes": [
+      {
+        "path": [
+          "escapes",
+          0,
+          "causationid"
+        ],
+        "value": "evt_unrelated_attribution"
+      }
+    ],
+    "expected_error": "current confirmed attribution"
+  },
+  {
+    "name": "A complete report cannot omit the retraction required by a dismissal",
+    "valid": false,
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "check": "merge_accounting",
+    "context": "merge_context_retracted",
+    "context_changes": [
+      {
+        "path": [
+          "escapes"
+        ],
+        "value": [
+          {
+            "specversion": "1.0",
+            "id": "evt_unaccepted_escape",
+            "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+            "type": "escape.recorded",
+            "time": "2026-10-01T11:00:00Z",
+            "subject": "wrk_4812",
+            "datacontenttype": "application/json",
+            "sfaasversion": "0.1",
+            "factoryid": "fct_4A8P",
+            "sequence": "18400",
+            "workid": "wrk_4812",
+            "workrevision": "30",
+            "runid": "run_2",
+            "unitclass": "U1",
+            "actor": "client:quality",
+            "principal": "system",
+            "data": {
+              "signal_id": "sig_unaccepted",
+              "target": {
+                "delivery_id": "dlv_4812",
+                "delivery_revision": 1,
+                "head_sha": "cccccccccccccccccccccccccccccccccccccccc",
+                "acceptance_criteria_hash": "sha256:fad2054fd1b81888575865aee3d49bc6622492dd3b3d46d55e9d0b8914a97dd6",
+                "policy_version": "pol_3",
+                "plan_revision": "2"
+              },
+              "gate_ids": [],
+              "observed_at": "2026-10-01T11:00:00Z",
+              "unaccepted_delivery": {
+                "delivery_id": "dlv_4812",
+                "delivery_revision": 1
+              }
+            },
+            "commandid": "cmd_signal_decision_1",
+            "causationid": "evt_signal_decision_1"
+          }
+        ]
+      }
+    ],
+    "expected_error": "Attribution must commit its required escape event"
+  },
+  {
+    "name": "Authoring provenance must cite a verifiable evidence digest",
+    "schema": "Event",
+    "fixture": "review_authoring_delivery",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "authoring",
+          "evidence_hash"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "Evaluation gates can pin model independence",
+    "schema": "GateRule",
+    "fixture": "evaluation_gate_rule",
+    "valid": true
+  },
+  {
+    "name": "An evaluated gate verdict needs its assigned evidence step IDs",
+    "schema": "Event",
+    "fixture": "evaluation_verdict",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "data",
+          "evaluation_step_ids"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "A measurement plan must pin external attribution principals",
+    "schema": "MeasurementPlan",
+    "fixture": "measurement_plan",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "attribution_principals"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "A measurement plan cannot authorize a factory operator to attribute escapes",
+    "schema": "MeasurementPlan",
+    "fixture": "measurement_plan",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "attribution_principals"
+        ],
+        "value": [
+          "operator:audit"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "An acceptance must store the frozen required gate outcomes",
+    "schema": "Acceptance",
+    "fixture": "original_acceptance",
+    "valid": false,
+    "changes": [
+      {
+        "path": [
+          "gates"
+        ],
+        "remove": true
+      }
+    ]
+  },
+  {
+    "name": "First-merge reporting cannot add gate IDs to an unaccepted revision",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "context_changes": [
+      {
+        "path": [
+          "escapes",
+          0,
+          "data",
+          "gate_ids"
+        ],
+        "value": [
+          "review-agent"
+        ]
+      }
+    ],
+    "expected_error": "Escape gate IDs must match"
+  },
+  {
+    "name": "Metric replay cannot accept an attribution by an unpinned client",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "context_changes": [
+      {
+        "path": [
+          "signals",
+          1
+        ],
+        "value": {
+          "specversion": "1.0",
+          "id": "evt_signal_decision_1",
+          "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+          "type": "signal.attributed",
+          "time": "2026-10-01T11:00:00Z",
+          "subject": "wrk_4812",
+          "datacontenttype": "application/json",
+          "sfaasversion": "0.1",
+          "factoryid": "fct_4A8P",
+          "sequence": "18399",
+          "workid": "wrk_4812",
+          "workrevision": "29",
+          "unitclass": "U1",
+          "actor": "client:unassigned_quality",
+          "principal": "client:unassigned_quality",
+          "commandid": "cmd_signal_decision_1",
+          "data": {
+            "unaccepted_delivery": {
+              "delivery_id": "dlv_4812",
+              "delivery_revision": 1
+            },
+            "signal_id": "sig_unaccepted",
+            "attribution_revision": "1",
+            "verdict": "confirmed",
+            "reason": "The incident record links the regression to the revision.",
+            "evidence_refs": [
+              "https://monitor.example.com/incidents/1"
+            ],
+            "decided_by": "client:unassigned_quality"
+          }
+        }
+      }
+    ],
+    "expected_error": "Attribution authority must be pinned"
+  },
+  {
+    "name": "A report must retain the subject’s attribution roster",
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "valid": false,
+    "check": "merge_accounting",
+    "context": "merge_context",
+    "context_changes": [
+      {
+        "path": [
+          "merges",
+          0,
+          "data",
+          "measurement_plan",
+          "attribution_principals"
+        ],
+        "value": [
+          "client:other_quality"
+        ]
+      }
+    ],
+    "expected_error": "Report must match the pinned measurement plan"
+  },
+  {
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "context": "merge_context_acceptance_subject",
+    "check": "merge_accounting",
+    "name": "A known first merge preserves its authority roster despite a later acceptance",
+    "valid": true,
+    "context_changes": [
+      {
+        "path": [
+          "acceptances",
+          0,
+          "data",
+          "measurement_plan",
+          "attribution_principals"
+        ],
+        "value": [
+          "client:later_quality"
+        ]
+      }
+    ]
+  },
+  {
+    "schema": "MetricReport",
+    "fixture": "unaccepted_metric_report",
+    "context": "merge_context_acceptance_subject",
+    "check": "merge_accounting",
+    "name": "A late acceptance cannot substitute a new authority for a known first merge",
+    "valid": false,
+    "context_changes": [
+      {
+        "path": [
+          "acceptances",
+          0,
+          "data",
+          "measurement_plan",
+          "attribution_principals"
+        ],
+        "value": [
+          "client:later_quality"
+        ]
+      },
+      {
+        "path": [
+          "signals",
+          1
+        ],
+        "value": {
+          "specversion": "1.0",
+          "id": "evt_signal_decision_1",
+          "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+          "type": "signal.attributed",
+          "time": "2026-10-01T13:00:01Z",
+          "subject": "wrk_4812",
+          "datacontenttype": "application/json",
+          "sfaasversion": "0.1",
+          "factoryid": "fct_4A8P",
+          "sequence": "18399",
+          "workid": "wrk_4812",
+          "workrevision": "29",
+          "unitclass": "U1",
+          "actor": "client:later_quality",
+          "principal": "client:later_quality",
+          "commandid": "cmd_signal_decision_1",
+          "data": {
+            "acceptance_id": "acc_4812_1",
+            "signal_id": "sig_unaccepted",
+            "attribution_revision": "1",
+            "verdict": "confirmed",
+            "reason": "The incident record links the regression to the revision.",
+            "evidence_refs": [
+              "https://monitor.example.com/incidents/1"
+            ],
+            "decided_by": "client:later_quality"
+          }
+        }
+      }
+    ],
+    "expected_error": "Attribution authority must be pinned"
   }
 ]

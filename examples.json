@@ -162,7 +162,18 @@
       "verdict": "pass",
       "evidence_ref": "https://factory.example.com/evidence/ev_93",
       "evidence_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "decided_by": "agent:reviewer-1"
+      "decided_by": "agent:reviewer-1",
+      "reviewer": {
+        "agent_id": "reviewer-1",
+        "agent_config_hash": "sha256:5d1c0a3f8e2b47c69a0e1f3d2b4c6a8e0f1d3b5c7a9e1f3d5b7c9a1e3f5d7b9c",
+        "models": [
+          "review-model-b"
+        ],
+        "independence": "separate_model",
+        "step_ids": [
+          "step_review"
+        ]
+      }
     }
   },
   "receipt": {
@@ -229,7 +240,18 @@
           "verdict": "pass",
           "evidence_ref": "https://factory.example.com/evidence/ev_93",
           "evidence_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-          "decided_by": "agent:reviewer-1"
+          "decided_by": "agent:reviewer-1",
+          "reviewer": {
+            "agent_id": "reviewer-1",
+            "agent_config_hash": "sha256:5d1c0a3f8e2b47c69a0e1f3d2b4c6a8e0f1d3b5c7a9e1f3d5b7c9a1e3f5d7b9c",
+            "models": [
+              "review-model-b"
+            ],
+            "independence": "separate_model",
+            "step_ids": [
+              "step_review"
+            ]
+          }
         }
       }
     ],
@@ -271,6 +293,9 @@
     "human_observers": [
       "client:ui",
       "operator:audit"
+    ],
+    "attribution_principals": [
+      "client:quality"
     ]
   },
   "snapshot": {
@@ -341,6 +366,9 @@
               "human_observers": [
                 "client:ui",
                 "operator:audit"
+              ],
+              "attribution_principals": [
+                "client:quality"
               ]
             }
           }
@@ -429,6 +457,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -493,6 +524,9 @@
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     }
   },
@@ -628,6 +662,9 @@
                 "human_observers": [
                   "client:ui",
                   "operator:audit"
+                ],
+                "attribution_principals": [
+                  "client:quality"
                 ]
               }
             }
@@ -686,6 +723,9 @@
           "human_observers": [
             "client:ui",
             "operator:audit"
+          ],
+          "attribution_principals": [
+            "client:quality"
           ]
         }
       },
@@ -735,6 +775,9 @@
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
     "cohort_start": "2026-10-01T00:00:00Z",
@@ -844,6 +887,9 @@
               "human_observers": [
                 "client:ui",
                 "operator:audit"
+              ],
+              "attribution_principals": [
+                "client:quality"
               ]
             }
           }
@@ -927,6 +973,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -1034,6 +1083,9 @@
                   "human_observers": [
                     "client:ui",
                     "operator:audit"
+                  ],
+                  "attribution_principals": [
+                    "client:quality"
                   ]
                 }
               }
@@ -1092,6 +1144,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -1164,6 +1219,9 @@
         "human_observers": [
           "client:ui",
           "operator:audit"
+        ],
+        "attribution_principals": [
+          "client:quality"
         ]
       }
     },
@@ -1268,6 +1326,9 @@
                   "human_observers": [
                     "client:ui",
                     "operator:audit"
+                  ],
+                  "attribution_principals": [
+                    "client:quality"
                   ]
                 }
               }
@@ -1326,6 +1387,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -1406,6 +1470,9 @@
         "human_observers": [
           "client:ui",
           "operator:audit"
+        ],
+        "attribution_principals": [
+          "client:quality"
         ]
       }
     },
@@ -1681,9 +1748,19 @@
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
-    "run_id": "run_2"
+    "run_id": "run_2",
+    "gates": [
+      {
+        "gate_id": "review-agent",
+        "kind": "reviewer_agent",
+        "verdict": "pass"
+      }
+    ]
   },
   "delivered_work": {
     "work_id": "wrk_4812",
@@ -1780,6 +1857,9 @@
                   "human_observers": [
                     "client:ui",
                     "operator:audit"
+                  ],
+                  "attribution_principals": [
+                    "client:quality"
                   ]
                 }
               }
@@ -1838,6 +1918,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -1917,6 +2000,9 @@
                   "human_observers": [
                     "client:ui",
                     "operator:audit"
+                  ],
+                  "attribution_principals": [
+                    "client:quality"
                   ]
                 }
               }
@@ -1975,6 +2061,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -2062,6 +2151,9 @@
         "human_observers": [
           "client:ui",
           "operator:audit"
+        ],
+        "attribution_principals": [
+          "client:quality"
         ]
       }
     },
@@ -2162,6 +2254,9 @@
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     }
   },
@@ -2202,6 +2297,9 @@
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
     "cohort_start": "2026-10-01T00:00:00Z",
@@ -2276,9 +2374,19 @@
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
-    "run_id": "run_2"
+    "run_id": "run_2",
+    "gates": [
+      {
+        "gate_id": "review-agent",
+        "kind": "reviewer_agent",
+        "verdict": "pass"
+      }
+    ]
   },
   "unaccepted_escape": {
     "specversion": "1.0",
@@ -2295,7 +2403,7 @@
     "workrevision": "30",
     "runid": "run_2",
     "unitclass": "U1",
-    "actor": "agent:reviewer-1",
+    "actor": "client:quality",
     "principal": "system",
     "data": {
       "signal_id": "sig_unaccepted",
@@ -2313,7 +2421,9 @@
         "delivery_id": "dlv_4812",
         "delivery_revision": 1
       }
-    }
+    },
+    "commandid": "cmd_signal_decision_1",
+    "causationid": "evt_signal_decision_1"
   },
   "merge_context": {
     "merges": [
@@ -2374,6 +2484,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
           "observed_at": "2026-10-01T10:00:00Z",
@@ -2449,9 +2562,19 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
-          "run_id": "run_2"
+          "run_id": "run_2",
+          "gates": [
+            {
+              "gate_id": "review-agent",
+              "kind": "reviewer_agent",
+              "verdict": "pass"
+            }
+          ]
         }
       }
     ],
@@ -2471,7 +2594,7 @@
         "workrevision": "30",
         "runid": "run_2",
         "unitclass": "U1",
-        "actor": "agent:reviewer-1",
+        "actor": "client:quality",
         "principal": "system",
         "data": {
           "signal_id": "sig_unaccepted",
@@ -2489,6 +2612,72 @@
             "delivery_id": "dlv_4812",
             "delivery_revision": 1
           }
+        },
+        "commandid": "cmd_signal_decision_1",
+        "causationid": "evt_signal_decision_1"
+      }
+    ],
+    "signals": [
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_received",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.received",
+        "time": "2026-10-01T11:00:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18398",
+        "workid": "wrk_4812",
+        "workrevision": "28",
+        "unitclass": "U1",
+        "actor": "client:monitoring",
+        "principal": "client:monitoring",
+        "commandid": "cmd_signal_received",
+        "data": {
+          "unaccepted_delivery": {
+            "delivery_id": "dlv_4812",
+            "delivery_revision": 1
+          },
+          "signal_id": "sig_unaccepted",
+          "external_id": "incident_1",
+          "kind": "incident",
+          "observed_at": "2026-10-01T11:00:00Z",
+          "ref": "https://monitor.example.com/incidents/1",
+          "summary": "The incident system recorded an application regression."
+        }
+      },
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_decision_1",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.attributed",
+        "time": "2026-10-01T11:00:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18399",
+        "workid": "wrk_4812",
+        "workrevision": "29",
+        "unitclass": "U1",
+        "actor": "client:quality",
+        "principal": "client:quality",
+        "commandid": "cmd_signal_decision_1",
+        "data": {
+          "unaccepted_delivery": {
+            "delivery_id": "dlv_4812",
+            "delivery_revision": 1
+          },
+          "signal_id": "sig_unaccepted",
+          "attribution_revision": "1",
+          "verdict": "confirmed",
+          "reason": "The incident record links the regression to the revision.",
+          "evidence_refs": [
+            "https://monitor.example.com/incidents/1"
+          ],
+          "decided_by": "client:quality"
         }
       }
     ]
@@ -2588,6 +2777,9 @@
                   "human_observers": [
                     "client:ui",
                     "operator:audit"
+                  ],
+                  "attribution_principals": [
+                    "client:quality"
                   ]
                 }
               }
@@ -2646,6 +2838,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -2726,6 +2921,9 @@
                   "human_observers": [
                     "client:ui",
                     "operator:audit"
+                  ],
+                  "attribution_principals": [
+                    "client:quality"
                   ]
                 }
               }
@@ -2785,6 +2983,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -2873,6 +3074,9 @@
         "human_observers": [
           "client:ui",
           "operator:audit"
+        ],
+        "attribution_principals": [
+          "client:quality"
         ]
       }
     },
@@ -3765,6 +3969,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
           "observed_at": "2026-10-01T10:00:00Z",
@@ -3840,9 +4047,19 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
-          "run_id": "run_2"
+          "run_id": "run_2",
+          "gates": [
+            {
+              "gate_id": "review-agent",
+              "kind": "reviewer_agent",
+              "verdict": "pass"
+            }
+          ]
         }
       }
     ],
@@ -3862,7 +4079,7 @@
         "workrevision": "30",
         "runid": "run_2",
         "unitclass": "U1",
-        "actor": "agent:reviewer-1",
+        "actor": "client:quality",
         "principal": "system",
         "data": {
           "signal_id": "sig_unaccepted",
@@ -3877,6 +4094,66 @@
           "gate_ids": [],
           "observed_at": "2026-10-01T13:00:00Z",
           "acceptance_id": "acc_4812_1"
+        },
+        "commandid": "cmd_signal_decision_1",
+        "causationid": "evt_signal_decision_1"
+      }
+    ],
+    "signals": [
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_received",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.received",
+        "time": "2026-10-01T13:00:01Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18398",
+        "workid": "wrk_4812",
+        "workrevision": "28",
+        "unitclass": "U1",
+        "actor": "client:monitoring",
+        "principal": "client:monitoring",
+        "commandid": "cmd_signal_received",
+        "data": {
+          "acceptance_id": "acc_4812_1",
+          "signal_id": "sig_unaccepted",
+          "external_id": "incident_1",
+          "kind": "incident",
+          "observed_at": "2026-10-01T13:00:00Z",
+          "ref": "https://monitor.example.com/incidents/1",
+          "summary": "The incident system recorded an application regression."
+        }
+      },
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_decision_1",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.attributed",
+        "time": "2026-10-01T13:00:01Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18399",
+        "workid": "wrk_4812",
+        "workrevision": "29",
+        "unitclass": "U1",
+        "actor": "client:quality",
+        "principal": "client:quality",
+        "commandid": "cmd_signal_decision_1",
+        "data": {
+          "acceptance_id": "acc_4812_1",
+          "signal_id": "sig_unaccepted",
+          "attribution_revision": "1",
+          "verdict": "confirmed",
+          "reason": "The incident record links the regression to the revision.",
+          "evidence_refs": [
+            "https://monitor.example.com/incidents/1"
+          ],
+          "decided_by": "client:quality"
         }
       }
     ]
@@ -3997,6 +4274,9 @@
           "human_observers": [
             "client:ui",
             "operator:audit"
+          ],
+          "attribution_principals": [
+            "client:quality"
           ]
         }
       },
@@ -4050,6 +4330,9 @@
           "human_observers": [
             "client:ui",
             "operator:audit"
+          ],
+          "attribution_principals": [
+            "client:quality"
           ]
         },
         "merged_at": "2026-10-01T10:00:07Z"
@@ -4495,6 +4778,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
           "observed_at": "2026-10-01T10:00:00Z",
@@ -4570,9 +4856,19 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
-          "run_id": "run_2"
+          "run_id": "run_2",
+          "gates": [
+            {
+              "gate_id": "review-agent",
+              "kind": "reviewer_agent",
+              "verdict": "pass"
+            }
+          ]
         }
       }
     ],
@@ -4592,7 +4888,7 @@
         "workrevision": "30",
         "runid": "run_2",
         "unitclass": "U1",
-        "actor": "agent:reviewer-1",
+        "actor": "client:quality",
         "principal": "system",
         "data": {
           "signal_id": "sig_unaccepted",
@@ -4610,7 +4906,9 @@
             "delivery_id": "dlv_4812",
             "delivery_revision": 1
           }
-        }
+        },
+        "commandid": "cmd_signal_decision_1",
+        "causationid": "evt_signal_decision_1"
       },
       {
         "specversion": "1.0",
@@ -4622,12 +4920,12 @@
         "datacontenttype": "application/json",
         "sfaasversion": "0.1",
         "factoryid": "fct_4A8P",
-        "sequence": "18402",
+        "sequence": "18404",
         "workid": "wrk_4812",
-        "workrevision": "32",
+        "workrevision": "33",
         "runid": "run_2",
         "unitclass": "U1",
-        "actor": "agent:reviewer-1",
+        "actor": "client:quality",
         "principal": "system",
         "data": {
           "signal_id": "sig_unaccepted",
@@ -4636,6 +4934,104 @@
             "delivery_revision": 1
           },
           "reason": "Corrected attribution found an unrelated incident"
+        },
+        "commandid": "cmd_signal_decision_2",
+        "causationid": "evt_signal_decision_2"
+      }
+    ],
+    "signals": [
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_received",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.received",
+        "time": "2026-10-01T11:00:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18398",
+        "workid": "wrk_4812",
+        "workrevision": "28",
+        "unitclass": "U1",
+        "actor": "client:monitoring",
+        "principal": "client:monitoring",
+        "commandid": "cmd_signal_received",
+        "data": {
+          "unaccepted_delivery": {
+            "delivery_id": "dlv_4812",
+            "delivery_revision": 1
+          },
+          "signal_id": "sig_unaccepted",
+          "external_id": "incident_1",
+          "kind": "incident",
+          "observed_at": "2026-10-01T11:00:00Z",
+          "ref": "https://monitor.example.com/incidents/1",
+          "summary": "The incident system recorded an application regression."
+        }
+      },
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_decision_1",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.attributed",
+        "time": "2026-10-01T11:00:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18399",
+        "workid": "wrk_4812",
+        "workrevision": "29",
+        "unitclass": "U1",
+        "actor": "client:quality",
+        "principal": "client:quality",
+        "commandid": "cmd_signal_decision_1",
+        "data": {
+          "unaccepted_delivery": {
+            "delivery_id": "dlv_4812",
+            "delivery_revision": 1
+          },
+          "signal_id": "sig_unaccepted",
+          "attribution_revision": "1",
+          "verdict": "confirmed",
+          "reason": "The incident record links the regression to the revision.",
+          "evidence_refs": [
+            "https://monitor.example.com/incidents/1"
+          ],
+          "decided_by": "client:quality"
+        }
+      },
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_decision_2",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.attributed",
+        "time": "2026-10-03T00:00:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18403",
+        "workid": "wrk_4812",
+        "workrevision": "32",
+        "unitclass": "U1",
+        "actor": "client:quality",
+        "principal": "client:quality",
+        "commandid": "cmd_signal_decision_2",
+        "data": {
+          "unaccepted_delivery": {
+            "delivery_id": "dlv_4812",
+            "delivery_revision": 1
+          },
+          "signal_id": "sig_unaccepted",
+          "attribution_revision": "2",
+          "verdict": "dismissed",
+          "reason": "The incident record was corrected.",
+          "evidence_refs": [
+            "https://monitor.example.com/incidents/1"
+          ],
+          "decided_by": "client:quality"
         }
       }
     ]
@@ -4677,6 +5073,9 @@
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
     "cohort_start": "2026-10-01T00:00:00Z",
@@ -4761,6 +5160,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
           "observed_at": "2026-10-01T10:00:00Z",
@@ -4836,9 +5238,19 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
-          "run_id": "run_2"
+          "run_id": "run_2",
+          "gates": [
+            {
+              "gate_id": "review-agent",
+              "kind": "reviewer_agent",
+              "verdict": "pass"
+            }
+          ]
         }
       }
     ],
@@ -4858,7 +5270,7 @@
         "workrevision": "30",
         "runid": "run_2",
         "unitclass": "U1",
-        "actor": "agent:reviewer-1",
+        "actor": "client:quality",
         "principal": "system",
         "data": {
           "signal_id": "sig_unaccepted",
@@ -4876,7 +5288,9 @@
             "delivery_id": "dlv_4812",
             "delivery_revision": 1
           }
-        }
+        },
+        "commandid": "cmd_signal_decision_1",
+        "causationid": "evt_signal_decision_1"
       },
       {
         "specversion": "1.0",
@@ -4888,12 +5302,12 @@
         "datacontenttype": "application/json",
         "sfaasversion": "0.1",
         "factoryid": "fct_4A8P",
-        "sequence": "18402",
+        "sequence": "18404",
         "workid": "wrk_4812",
-        "workrevision": "32",
+        "workrevision": "33",
         "runid": "run_2",
         "unitclass": "U1",
-        "actor": "agent:reviewer-1",
+        "actor": "client:quality",
         "principal": "system",
         "data": {
           "signal_id": "sig_unaccepted",
@@ -4902,7 +5316,9 @@
             "delivery_revision": 1
           },
           "reason": "Corrected attribution found an unrelated incident"
-        }
+        },
+        "commandid": "cmd_signal_decision_2",
+        "causationid": "evt_signal_decision_2"
       },
       {
         "specversion": "1.0",
@@ -4914,12 +5330,12 @@
         "datacontenttype": "application/json",
         "sfaasversion": "0.1",
         "factoryid": "fct_4A8P",
-        "sequence": "18403",
+        "sequence": "18406",
         "workid": "wrk_4812",
-        "workrevision": "33",
+        "workrevision": "36",
         "runid": "run_2",
         "unitclass": "U1",
-        "actor": "agent:reviewer-1",
+        "actor": "client:quality",
         "principal": "system",
         "data": {
           "signal_id": "sig_unaccepted",
@@ -4937,6 +5353,136 @@
             "delivery_id": "dlv_4812",
             "delivery_revision": 1
           }
+        },
+        "commandid": "cmd_signal_decision_3",
+        "causationid": "evt_signal_decision_3"
+      }
+    ],
+    "signals": [
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_received",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.received",
+        "time": "2026-10-01T11:00:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18398",
+        "workid": "wrk_4812",
+        "workrevision": "28",
+        "unitclass": "U1",
+        "actor": "client:monitoring",
+        "principal": "client:monitoring",
+        "commandid": "cmd_signal_received",
+        "data": {
+          "unaccepted_delivery": {
+            "delivery_id": "dlv_4812",
+            "delivery_revision": 1
+          },
+          "signal_id": "sig_unaccepted",
+          "external_id": "incident_1",
+          "kind": "incident",
+          "observed_at": "2026-10-01T11:00:00Z",
+          "ref": "https://monitor.example.com/incidents/1",
+          "summary": "The incident system recorded an application regression."
+        }
+      },
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_decision_1",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.attributed",
+        "time": "2026-10-01T11:00:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18399",
+        "workid": "wrk_4812",
+        "workrevision": "29",
+        "unitclass": "U1",
+        "actor": "client:quality",
+        "principal": "client:quality",
+        "commandid": "cmd_signal_decision_1",
+        "data": {
+          "unaccepted_delivery": {
+            "delivery_id": "dlv_4812",
+            "delivery_revision": 1
+          },
+          "signal_id": "sig_unaccepted",
+          "attribution_revision": "1",
+          "verdict": "confirmed",
+          "reason": "The incident record links the regression to the revision.",
+          "evidence_refs": [
+            "https://monitor.example.com/incidents/1"
+          ],
+          "decided_by": "client:quality"
+        }
+      },
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_decision_2",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.attributed",
+        "time": "2026-10-03T00:00:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18403",
+        "workid": "wrk_4812",
+        "workrevision": "32",
+        "unitclass": "U1",
+        "actor": "client:quality",
+        "principal": "client:quality",
+        "commandid": "cmd_signal_decision_2",
+        "data": {
+          "unaccepted_delivery": {
+            "delivery_id": "dlv_4812",
+            "delivery_revision": 1
+          },
+          "signal_id": "sig_unaccepted",
+          "attribution_revision": "2",
+          "verdict": "dismissed",
+          "reason": "The incident record was corrected.",
+          "evidence_refs": [
+            "https://monitor.example.com/incidents/1"
+          ],
+          "decided_by": "client:quality"
+        }
+      },
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_decision_3",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.attributed",
+        "time": "2026-10-04T00:00:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18405",
+        "workid": "wrk_4812",
+        "workrevision": "35",
+        "unitclass": "U1",
+        "actor": "client:quality",
+        "principal": "client:quality",
+        "commandid": "cmd_signal_decision_3",
+        "data": {
+          "unaccepted_delivery": {
+            "delivery_id": "dlv_4812",
+            "delivery_revision": 1
+          },
+          "signal_id": "sig_unaccepted",
+          "attribution_revision": "3",
+          "verdict": "confirmed",
+          "reason": "The incident record links the regression to the revision.",
+          "evidence_refs": [
+            "https://monitor.example.com/incidents/1"
+          ],
+          "decided_by": "client:quality"
         }
       }
     ]
@@ -5036,6 +5582,9 @@
                   "human_observers": [
                     "client:ui",
                     "operator:audit"
+                  ],
+                  "attribution_principals": [
+                    "client:quality"
                   ]
                 }
               }
@@ -5094,6 +5643,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -5182,6 +5734,9 @@
                   "human_observers": [
                     "client:ui",
                     "operator:audit"
+                  ],
+                  "attribution_principals": [
+                    "client:quality"
                   ]
                 }
               }
@@ -5249,6 +5804,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -5415,6 +5973,9 @@
         "human_observers": [
           "client:ui",
           "operator:audit"
+        ],
+        "attribution_principals": [
+          "client:quality"
         ]
       }
     },
@@ -5500,9 +6061,19 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
-          "run_id": "run_2"
+          "run_id": "run_2",
+          "gates": [
+            {
+              "gate_id": "review-agent",
+              "kind": "reviewer_agent",
+              "verdict": "pass"
+            }
+          ]
         }
       }
     ],
@@ -5522,7 +6093,7 @@
         "workrevision": "30",
         "runid": "run_2",
         "unitclass": "U1",
-        "actor": "agent:reviewer-1",
+        "actor": "client:quality",
         "principal": "system",
         "data": {
           "signal_id": "sig_unaccepted",
@@ -5534,10 +6105,14 @@
             "policy_version": "pol_3",
             "plan_revision": "2"
           },
-          "gate_ids": [],
+          "gate_ids": [
+            "review-agent"
+          ],
           "observed_at": "2026-10-02T00:00:00Z",
           "acceptance_id": "acc_4812_1"
-        }
+        },
+        "commandid": "cmd_signal_decision_1",
+        "causationid": "evt_signal_decision_1"
       },
       {
         "specversion": "1.0",
@@ -5549,17 +6124,106 @@
         "datacontenttype": "application/json",
         "sfaasversion": "0.1",
         "factoryid": "fct_4A8P",
-        "sequence": "18402",
+        "sequence": "18404",
         "workid": "wrk_4812",
-        "workrevision": "32",
+        "workrevision": "33",
         "runid": "run_2",
         "unitclass": "U1",
-        "actor": "agent:reviewer-1",
+        "actor": "client:quality",
         "principal": "system",
         "data": {
           "signal_id": "sig_unaccepted",
           "reason": "Corrected attribution found an unrelated incident",
           "acceptance_id": "acc_4812_1"
+        },
+        "commandid": "cmd_signal_decision_2",
+        "causationid": "evt_signal_decision_2"
+      }
+    ],
+    "signals": [
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_received",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.received",
+        "time": "2026-10-02T00:01:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18398",
+        "workid": "wrk_4812",
+        "workrevision": "28",
+        "unitclass": "U1",
+        "actor": "client:monitoring",
+        "principal": "client:monitoring",
+        "commandid": "cmd_signal_received",
+        "data": {
+          "acceptance_id": "acc_4812_1",
+          "signal_id": "sig_unaccepted",
+          "external_id": "incident_1",
+          "kind": "incident",
+          "observed_at": "2026-10-02T00:00:00Z",
+          "ref": "https://monitor.example.com/incidents/1",
+          "summary": "The incident system recorded an application regression."
+        }
+      },
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_decision_1",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.attributed",
+        "time": "2026-10-02T00:01:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18399",
+        "workid": "wrk_4812",
+        "workrevision": "29",
+        "unitclass": "U1",
+        "actor": "client:quality",
+        "principal": "client:quality",
+        "commandid": "cmd_signal_decision_1",
+        "data": {
+          "acceptance_id": "acc_4812_1",
+          "signal_id": "sig_unaccepted",
+          "attribution_revision": "1",
+          "verdict": "confirmed",
+          "reason": "The incident record links the regression to the revision.",
+          "evidence_refs": [
+            "https://monitor.example.com/incidents/1"
+          ],
+          "decided_by": "client:quality"
+        }
+      },
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_decision_2",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.attributed",
+        "time": "2026-10-03T00:00:00Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18403",
+        "workid": "wrk_4812",
+        "workrevision": "32",
+        "unitclass": "U1",
+        "actor": "client:quality",
+        "principal": "client:quality",
+        "commandid": "cmd_signal_decision_2",
+        "data": {
+          "acceptance_id": "acc_4812_1",
+          "signal_id": "sig_unaccepted",
+          "attribution_revision": "2",
+          "verdict": "dismissed",
+          "reason": "The incident record was corrected.",
+          "evidence_refs": [
+            "https://monitor.example.com/incidents/1"
+          ],
+          "decided_by": "client:quality"
         }
       }
     ]
@@ -5601,6 +6265,9 @@
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
     "cohort_start": "2026-10-01T00:00:00Z",
@@ -5687,9 +6354,19 @@
           "human_observers": [
             "client:ui",
             "operator:audit"
+          ],
+          "attribution_principals": [
+            "client:quality"
           ]
         },
-        "run_id": "run_1"
+        "run_id": "run_1",
+        "gates": [
+          {
+            "gate_id": "human-review",
+            "kind": "human",
+            "verdict": "pass"
+          }
+        ]
       },
       "commandid": "cmd_accept_trace"
     },
@@ -5782,6 +6459,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
           "observed_at": "2026-10-01T10:00:00Z",
@@ -5857,9 +6537,19 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
-          "run_id": "run_2"
+          "run_id": "run_2",
+          "gates": [
+            {
+              "gate_id": "review-agent",
+              "kind": "reviewer_agent",
+              "verdict": "pass"
+            }
+          ]
         }
       }
     ],
@@ -5879,7 +6569,7 @@
         "workrevision": "30",
         "runid": "run_2",
         "unitclass": "U1",
-        "actor": "agent:reviewer-1",
+        "actor": "client:quality",
         "principal": "system",
         "data": {
           "signal_id": "sig_unaccepted",
@@ -5891,9 +6581,71 @@
             "policy_version": "pol_3",
             "plan_revision": "2"
           },
-          "gate_ids": [],
+          "gate_ids": [
+            "review-agent"
+          ],
           "observed_at": "2026-10-01T13:00:00Z",
           "acceptance_id": "acc_4812_1"
+        },
+        "commandid": "cmd_signal_decision_1",
+        "causationid": "evt_signal_decision_1"
+      }
+    ],
+    "signals": [
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_received",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.received",
+        "time": "2026-10-01T13:00:01Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18398",
+        "workid": "wrk_4812",
+        "workrevision": "28",
+        "unitclass": "U1",
+        "actor": "client:monitoring",
+        "principal": "client:monitoring",
+        "commandid": "cmd_signal_received",
+        "data": {
+          "acceptance_id": "acc_4812_1",
+          "signal_id": "sig_unaccepted",
+          "external_id": "incident_1",
+          "kind": "incident",
+          "observed_at": "2026-10-01T13:00:00Z",
+          "ref": "https://monitor.example.com/incidents/1",
+          "summary": "The incident system recorded an application regression."
+        }
+      },
+      {
+        "specversion": "1.0",
+        "id": "evt_signal_decision_1",
+        "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+        "type": "signal.attributed",
+        "time": "2026-10-01T13:00:01Z",
+        "subject": "wrk_4812",
+        "datacontenttype": "application/json",
+        "sfaasversion": "0.1",
+        "factoryid": "fct_4A8P",
+        "sequence": "18399",
+        "workid": "wrk_4812",
+        "workrevision": "29",
+        "unitclass": "U1",
+        "actor": "client:quality",
+        "principal": "client:quality",
+        "commandid": "cmd_signal_decision_1",
+        "data": {
+          "acceptance_id": "acc_4812_1",
+          "signal_id": "sig_unaccepted",
+          "attribution_revision": "1",
+          "verdict": "confirmed",
+          "reason": "The incident record links the regression to the revision.",
+          "evidence_refs": [
+            "https://monitor.example.com/incidents/1"
+          ],
+          "decided_by": "client:quality"
         }
       }
     ]
@@ -5935,6 +6687,9 @@
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
     "cohort_start": "2026-10-01T00:00:00Z",
@@ -5992,6 +6747,9 @@
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
     "cohort_start": "2026-10-01T00:00:00Z",
@@ -6086,13 +6844,24 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           },
-          "run_id": "run_2"
+          "run_id": "run_2",
+          "gates": [
+            {
+              "gate_id": "review-agent",
+              "kind": "reviewer_agent",
+              "verdict": "pass"
+            }
+          ]
         }
       }
     ],
-    "escapes": []
+    "escapes": [],
+    "signals": []
   },
   "metric_before_late_acceptance": {
     "factory_id": "fct_4A8P",
@@ -6131,6 +6900,9 @@
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
     "cohort_start": "2026-10-01T00:00:00Z",
@@ -8400,10 +9172,14 @@
               "human_observers": [
                 "client:ui",
                 "operator:audit"
+              ],
+              "attribution_principals": [
+                "client:quality"
               ]
             },
             "run_id": "run_group_web_1",
-            "group_acceptance_id": "gacc_checkout"
+            "group_acceptance_id": "gacc_checkout",
+            "gates": []
           },
           "commandid": "cmd_group_accept",
           "runid": "run_group_web_1"
@@ -8504,10 +9280,14 @@
               "human_observers": [
                 "client:ui",
                 "operator:audit"
+              ],
+              "attribution_principals": [
+                "client:quality"
               ]
             },
             "run_id": "run_group_payments_1",
-            "group_acceptance_id": "gacc_checkout"
+            "group_acceptance_id": "gacc_checkout",
+            "gates": []
           },
           "commandid": "cmd_group_accept",
           "runid": "run_group_payments_1"
@@ -8557,7 +9337,8 @@
           "halted": false,
           "allowed_evidence_bindings": [
             "bnd_ci_integration"
-          ]
+          ],
+          "gates": []
         },
         {
           "work_id": "wrk_group_payments",
@@ -8566,7 +9347,8 @@
           "halted": false,
           "allowed_evidence_bindings": [
             "bnd_ci_integration"
-          ]
+          ],
+          "gates": []
         }
       ]
     }
@@ -8657,6 +9439,9 @@
                   "human_observers": [
                     "client:ui",
                     "operator:audit"
+                  ],
+                  "attribution_principals": [
+                    "client:quality"
                   ]
                 }
               }
@@ -8710,6 +9495,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -8817,6 +9605,9 @@
                   "human_observers": [
                     "client:ui",
                     "operator:audit"
+                  ],
+                  "attribution_principals": [
+                    "client:quality"
                   ]
                 }
               }
@@ -8875,6 +9666,9 @@
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         },
@@ -15474,6 +16268,9 @@
                     "human_observers": [
                       "client:ui",
                       "operator:audit"
+                    ],
+                    "attribution_principals": [
+                      "client:quality"
                     ]
                   }
                 }
@@ -15532,6 +16329,9 @@
               "human_observers": [
                 "client:ui",
                 "operator:audit"
+              ],
+              "attribution_principals": [
+                "client:quality"
               ]
             }
           },
@@ -15611,6 +16411,9 @@
                     "human_observers": [
                       "client:ui",
                       "operator:audit"
+                    ],
+                    "attribution_principals": [
+                      "client:quality"
                     ]
                   }
                 }
@@ -15669,6 +16472,9 @@
               "human_observers": [
                 "client:ui",
                 "operator:audit"
+              ],
+              "attribution_principals": [
+                "client:quality"
               ]
             }
           },
@@ -15756,6 +16562,9 @@
           "human_observers": [
             "client:ui",
             "operator:audit"
+          ],
+          "attribution_principals": [
+            "client:quality"
           ]
         }
       },
@@ -48811,5 +49620,115 @@
       "work_waits": [],
       "run_interruptions": []
     }
+  },
+  "invalidated_reviewer_waiver": {
+    "gate_id": "review-agent",
+    "target": {
+      "delivery_id": "dlv_4812",
+      "delivery_revision": 1,
+      "head_sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "acceptance_criteria_hash": "sha256:fad2054fd1b81888575865aee3d49bc6622492dd3b3d46d55e9d0b8914a97dd6",
+      "policy_version": "pol_3",
+      "plan_revision": "2"
+    },
+    "kind": "reviewer_agent",
+    "evidence_ref": "https://client.example.com/audit/equivalent-review-1",
+    "evidence_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "decided_by": "human:reviewer",
+    "reason": "A verified maintainer supplies equivalent independent review evidence for this revision.",
+    "run_id": "run_2",
+    "verdict": "invalidated",
+    "previous_verdict": "waived",
+    "waived_verdict": "pending"
+  },
+  "review_authoring_delivery": {
+    "specversion": "1.0",
+    "id": "evt_5",
+    "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+    "type": "delivery.created",
+    "time": "2026-10-01T10:00:08Z",
+    "subject": "wrk_trace",
+    "datacontenttype": "application/json",
+    "sfaasversion": "0.1",
+    "factoryid": "fct_4A8P",
+    "sequence": "8",
+    "actor": "system",
+    "principal": "system",
+    "workid": "wrk_trace",
+    "workrevision": "8",
+    "unitclass": "U2",
+    "data": {
+      "delivery_id": "dlv_trace",
+      "delivery_revision": 1,
+      "head_sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "source_binding_id": "bnd_repo_shop",
+      "branch": "factory/trace",
+      "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "change_request_url": "https://source.example.com/pull/1",
+      "provenance_ref": "https://factory.example.com/provenance/1",
+      "authoring": {
+        "run_id": "run_1",
+        "step_ids": [
+          "step_implement"
+        ],
+        "evidence_ref": "https://source.example.com/provenance/source-revision-1",
+        "evidence_hash": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+      }
+    },
+    "runid": "run_1"
+  },
+  "evaluation_verdict": {
+    "specversion": "1.0",
+    "id": "evt_rev_9",
+    "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+    "type": "gate.evaluated",
+    "time": "2026-10-01T10:00:14Z",
+    "subject": "wrk_trace",
+    "datacontenttype": "application/json",
+    "sfaasversion": "0.1",
+    "factoryid": "fct_4A8P",
+    "sequence": "14",
+    "actor": "agent:reviewer-1",
+    "principal": "system",
+    "workid": "wrk_trace",
+    "workrevision": "14",
+    "unitclass": "U2",
+    "data": {
+      "gate_id": "review-agent",
+      "target": {
+        "delivery_id": "dlv_trace",
+        "delivery_revision": 1,
+        "head_sha": "cccccccccccccccccccccccccccccccccccccccc",
+        "acceptance_criteria_hash": "sha256:7fa5adf495772a30e17ac1ae9d156c3b034c5aa15ac8ef514de8a7277cde774b",
+        "policy_version": "pol_3",
+        "plan_revision": "1"
+      },
+      "kind": "evaluation",
+      "verdict": "pass",
+      "evidence_ref": "https://factory.example.com/evidence/review",
+      "evidence_hash": "sha256:5d1c0a3f8e2b47c69a0e1f3d2b4c6a8e0f1d3b5c7a9e1f3d5b7c9a1e3f5d7b9c",
+      "decided_by": "agent:reviewer-1",
+      "reviewer": {
+        "agent_id": "reviewer-1",
+        "agent_config_hash": "sha256:5d1c0a3f8e2b47c69a0e1f3d2b4c6a8e0f1d3b5c7a9e1f3d5b7c9a1e3f5d7b9c",
+        "models": [
+          "review-model-b"
+        ],
+        "independence": "separate_model",
+        "step_ids": [
+          "step_review"
+        ]
+      },
+      "evaluation_step_ids": [
+        "step_review"
+      ]
+    },
+    "runid": "run_1"
+  },
+  "evaluation_gate_rule": {
+    "gate_id": "review-agent",
+    "kind": "evaluation",
+    "waivable": false,
+    "required_independence": "separate_model"
   }
 }

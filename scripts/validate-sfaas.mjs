@@ -12,6 +12,8 @@ const base = new URL('../', import.meta.url);
 const githubRaw = 'https://raw.githubusercontent.com/darkfactories/sfass/main/';
 const schemaUrl = new URL('schema.json', githubRaw).href;
 const openapiUrl = new URL('openapi.json', githubRaw).href;
+// Reviewer independence, weakest first.
+const independenceRank = { same_agent: 0, shared_model: 1, separate_model: 2 };
 const readJson = async name => JSON.parse(await readFile(new URL(name, base), 'utf8'));
 const [schema, api, examples] = await Promise.all(['schema.json', 'openapi.json', 'examples.json'].map(readJson));
 assert.equal(schema.$id, schemaUrl, 'JSON Schema identifier must match its public URL');
@@ -54,7 +56,25 @@ mutate('Event', examples.event, event => { event.data.target.acceptance_criteria
 mutate('Event', examples.event, event => { event.data.verdict = 'approved'; });
 mutate('Event', examples.event, event => { event.actor = 'anonymous'; });
 mutate('Event', examples.event, event => { event.data.kind = 'tests'; });
-validate('Event', { ...examples.event, data: { ...examples.event.data, kind: 'tests', job_ids: ['job_1'] } });
+const { reviewer: _reviewer, ...nonReviewData } = examples.event.data;
+validate('Event', { ...examples.event, data: { ...nonReviewData, kind: 'tests', job_ids: ['job_1'] } });
+// A reviewer-agent verdict discloses who reviewed and whether it shares models with the authoring steps.
+mutate('Event', examples.event, event => { delete event.data.reviewer; });
+mutate('Event', examples.event, event => { event.data.reviewer.independence = 'unknown'; });
+mutate('Event', examples.event, event => { event.data.reviewer.models = []; });
+mutate('Event', examples.event, event => { event.data.decided_by = 'system'; });
+mutate('Event', examples.event, event => { event.data.kind = 'tests'; event.data.job_ids = ['job_1']; });
+validate('GateRule', { gate_id: 'review', kind: 'tests', waivable: false, required_test_spec_hashes: [examples.event.data.evidence_hash], required_independence: 'separate_model' }, false);
+validate('GateRule', { gate_id: 'review-agent', kind: 'reviewer_agent', waivable: false, required_independence: 'separate_model' });
+// Downstream evidence and escape attribution come from principals outside the factory.
+for (const outsider of ['agent:reviewer-1', 'operator:support', 'policy:default', 'system']) {
+  mutate('MeasurementPlan', examples.measurement_plan, plan => { plan.downstream_observers = [outsider]; });
+}
+const attribution = { signal_id: 'sig_77', acceptance_id: 'acc_4812_1', attribution_revision: '1', verdict: 'confirmed', reason: 'Incident traced to this revision', evidence_refs: ['https://monitor.example.com/incidents/77'], decided_by: 'client:quality' };
+validate('signal_attributedData', attribution);
+for (const insider of ['agent:triage', 'operator:support', 'system']) {
+  mutate('signal_attributedData', attribution, value => { value.decided_by = insider; });
+}
 mutate('WorkInput', examples.work, work => { work.accepted_by = 'human:spoofed'; });
 mutate('WorkInput', examples.work, work => { work.acceptance_criteria = []; });
 validate('WorkInput', { ...examples.work, unit_class: 'U4', acceptance_criteria: [] });
@@ -148,10 +168,56 @@ function checkPinnedPlan(run, unitClass) {
     assert(gate?.kind === required.kind, 'Run plan lost a required policy gate');
     assert(required.waivable || !gate.waivable, 'Plan cannot weaken a non-waivable policy gate');
     assert(required.waivable_after_failure === true || gate.waivable_after_failure !== true, 'Plan cannot expand policy failure-waiver authority (absent means false)');
+    if (required.required_independence) {
+      assert((independenceRank[gate.required_independence] ?? -1) >= independenceRank[required.required_independence],
+        'Plan cannot lower the reviewer independence required by policy');
+    }
     if (required.kind === 'tests') {
       assert(required.required_test_spec_hashes.every(hash => gate.required_test_spec_hashes.includes(hash)),
         'Run plan dropped a required test specification');
     }
+  }
+}
+const isAuthoringStep = step => ['implement', 'fix'].includes(step.station);
+const sortedStrings = values => [...values].sort();
+function evaluationSteps(verdict, runId, planned, steps) {
+  assert(planned?.kind === 'evaluation', 'Evaluation gate must be declared in the pinned run plan');
+  const assigned = [...steps].filter(([, step]) => step.run_id === runId && step.evaluation_gate_id === verdict.gate_id &&
+    targetKey(step.evaluation_target) === targetKey(verdict.target));
+  assert(assigned.every(([, step]) => step.closed), 'Evaluation evidence requires finished steps');
+  assert.deepEqual(new Set(verdict.evaluation_step_ids), new Set(assigned.map(([id]) => id)),
+    'Evaluation must cite every assigned step');
+  const modeled = assigned.filter(([, step]) => step.models.size > 0);
+  assert(Boolean(verdict.reviewer) === (modeled.length > 0), 'Model-graded evaluation requires reviewer disclosure');
+  if (!verdict.reviewer) {
+    assert(verdict.verdict !== 'pass' || !planned.required_independence,
+      'Evaluation cannot pass an independence requirement without model evidence');
+  }
+  for (const [, step] of assigned) step.used_as_review_evidence = true;
+  return modeled;
+}
+function checkReviewerIndependence(verdict, runId, planned, steps, authors, evaluated) {
+  const { reviewer } = verdict;
+  assert.equal(verdict.decided_by, 'agent:' + reviewer.agent_id, 'Reviewer must be the deciding agent');
+  const reviews = reviewer.step_ids.map(id => steps.get(id));
+  if (evaluated) {
+    assert.deepEqual(new Set(reviewer.step_ids), new Set(evaluated.map(([id]) => id)),
+      'Evaluation disclosure must cite every model-using evaluation step');
+    assert(reviews.some(step => step.agent_id === reviewer.agent_id), 'Deciding evaluator must own a model-using step');
+  } else {
+    assert(reviews.every(step => step?.run_id === runId && step.agent_id === reviewer.agent_id && step.closed && step.station === 'review'),
+      'Reviewer must cite completed steps of the deciding agent in the same run');
+  }
+  const models = new Set(reviews.flatMap(step => [...step.models]));
+  assert.deepEqual(new Set(reviewer.models), models, 'Reviewer models must match logged usage for the cited steps');
+  for (const step of reviews) step.used_as_review_evidence = true;
+  const reviewers = new Set(reviews.map(step => step.agent_id));
+  const sameAgent = authors.some(step => reviewers.has(step.agent_id));
+  const sharedModel = authors.some(step => [...step.models].some(model => models.has(model)));
+  const actual = sameAgent ? 'same_agent' : sharedModel ? 'shared_model' : 'separate_model';
+  assert.equal(reviewer.independence, actual, `Reviewer independence must be ${actual}`);
+  if (verdict.verdict === 'pass' && planned?.required_independence) {
+    assert(independenceRank[actual] >= independenceRank[planned.required_independence], 'Reviewer is less independent than the gate requires');
   }
 }
 function checkTestEvidence(verdict, runId, run, jobs) {
@@ -234,16 +300,64 @@ function recordedBy(event, cutoff) {
 const escapeSubjectKey = data => data.unaccepted_delivery
   ? `delivery:${revisionKey(data.unaccepted_delivery)}`
   : `acceptance:${data.acceptance_id}`;
-function applyEscapeEvent(active, event) {
+function checkEscapeEvidence(event, { signals, attributions, escapes, pendingEffects }, resolveSubject) {
   const { data } = event;
-  if (event.type === 'escape.recorded') {
-    assert(!active.has(data.signal_id), 'An active signal cannot be confirmed again without retraction');
-    active.set(data.signal_id, data);
-  } else {
-    const previous = active.get(data.signal_id);
-    assert(previous && escapeSubjectKey(previous) === escapeSubjectKey(data), 'Escape retraction must match the active signal and subject');
-    active.delete(data.signal_id);
+  const received = signals.get(data.signal_id);
+  const signal = received?.event;
+  if (event.type === 'signal.received') {
+    assert(!signal, 'Signal identity must be unique');
+    const subject = resolveSubject(data, event);
+    assert(subject?.measurement_plan.downstream_observers.includes(event.principal),
+      'Downstream signal must come from an observer pinned to the subject');
+    signals.set(data.signal_id, { event, measurement_plan: subject.measurement_plan });
+    return;
   }
+  const attribution = attributions.get(data.signal_id);
+  if (event.type === 'signal.attributed') {
+    assert(!pendingEffects.has(data.signal_id), 'A previous attribution still needs its escape event');
+    assert(signal?.workid === event.workid && BigInt(signal.sequence) < BigInt(event.sequence) &&
+      escapeSubjectKey(signal.data) === escapeSubjectKey(data),
+      'Attribution must name the reported signal and its exact subject');
+    const { decided_by } = data;
+    assert(event.actor === decided_by && (event.principal === decided_by ||
+      (decided_by.startsWith('human:') && event.principal.startsWith('client:'))),
+    'Attribution must come from the authenticated external decision authority');
+    const assigned = received.measurement_plan.attribution_principals;
+    assert(assigned?.includes(event.principal) && assigned.includes(decided_by),
+      'Attribution authority must be pinned to the subject');
+    assert.equal(BigInt(data.attribution_revision), BigInt(attribution?.data.attribution_revision ?? '0') + 1n,
+      'Attribution revisions must advance in order');
+    if (data.verdict === 'confirmed') assert(data.evidence_refs.includes(signal.data.ref),
+      'Confirmed attribution must cite the original system-of-record evidence');
+    attributions.set(data.signal_id, event);
+    if ((data.verdict === 'confirmed') !== escapes.has(data.signal_id)) pendingEffects.add(data.signal_id);
+    return;
+  }
+  const previous = escapes.get(data.signal_id);
+  if (event.type === 'escape.retracted') {
+    assert(previous && escapeSubjectKey(previous) === escapeSubjectKey(data), 'Escape retraction must match the active signal and subject');
+  }
+  const verdict = event.type === 'escape.recorded' ? 'confirmed' : 'dismissed';
+  assert(attribution?.workid === event.workid && BigInt(attribution.sequence) < BigInt(event.sequence) &&
+    attribution.data.verdict === verdict &&
+    escapeSubjectKey(attribution.data) === escapeSubjectKey(data) && event.causationid === attribution.id &&
+    event.commandid === attribution.commandid && recordedBy(attribution, event.time) && recordedBy(event, attribution.time),
+  `Escape event must cite the current ${verdict} attribution for this exact subject and command`);
+  assert(pendingEffects.delete(data.signal_id), 'Only a change of attribution may emit an escape event');
+  if (event.type === 'escape.retracted') {
+    escapes.delete(data.signal_id);
+    return;
+  }
+  assert(!previous, 'An active signal cannot be confirmed again without retraction');
+  assert.equal(data.observed_at, signal.data.observed_at, 'Escape must preserve the original source observation time');
+  const subject = resolveSubject(data, event);
+  if (data.acceptance_id) assert.deepEqual(data.target, subject?.target, 'Escape must name the exact accepted evidence target');
+  else assert(subject?.head_sha === data.target.head_sha && revisionKey(data.target) === revisionKey(data.unaccepted_delivery),
+    'Escape must match the exact unaccepted merge revision and head');
+  const gateIds = data.acceptance_id && !subject.first_merge_without_acceptance ? subject.gates.map(gate => gate.gate_id) : [];
+  assert.deepEqual(data.gate_ids, gateIds,
+    'Escape gate IDs must match the frozen acceptance gates or be empty without acceptance');
+  escapes.set(data.signal_id, data);
 }
 function effectiveCoverage(observations, cutoff) {
   const known = new Map(), replaced = new Set();
@@ -319,6 +433,10 @@ function checkMergeAccounting(report, context) {
   const acceptances = present(context.acceptances, ['work.accepted']);
   const byAcceptanceId = new Map(acceptances.map(event => [event.data.acceptance_id, event]));
   assert.equal(acceptances.length, byAcceptanceId.size, 'Duplicate acceptance in metric evidence');
+  for (const { data } of acceptances) {
+    const ids = data.gates.map(gate => gate.gate_id);
+    assert.deepEqual(ids, sortedStrings(new Set(ids)), 'Frozen acceptance gates must have unique, ordered IDs');
+  }
   for (const event of mergeEvents) {
     const merge = event.data;
     if (merge.acceptance_id_at_merge !== null) {
@@ -340,6 +458,7 @@ function checkMergeAccounting(report, context) {
     profile: plan.profile,
     downstream_observers: [...plan.downstream_observers].sort(),
     human_observers: [...plan.human_observers].sort(),
+    attribution_principals: [...plan.attribution_principals].sort(),
   });
   const reportPlan = normalizePlan(report.measurement_plan);
   for (const subject of [...cohort, ...eligible]) {
@@ -347,14 +466,28 @@ function checkMergeAccounting(report, context) {
   }
   checkMetric(report, context.observations);
   assert.equal(report.denominator, eligible.length, 'Accepted cohort must reflect acceptances and first merges recorded by cutoff');
-  const activeEscapes = new Map();
-  const escapeEvents = present(context.escapes, ['escape.recorded', 'escape.retracted']);
+  const evidence = { signals: new Map(), attributions: new Map(), escapes: new Map(), pendingEffects: new Set() };
+  const mergeByRevision = new Map(mergeEvents.filter(event => event.data.acceptance_id_at_merge === null)
+    .map(event => [revisionKey(event.data), event]));
+  const resolveSubject = (data, event) => {
+    const subject = data.acceptance_id ? byAcceptanceId.get(data.acceptance_id) : mergeByRevision.get(revisionKey(data.unaccepted_delivery));
+    if (subject?.workid !== event.workid || BigInt(subject.sequence) >= BigInt(event.sequence)) return;
+    if (!data.acceptance_id) return subject.data;
+    const merge = mergeByRevision.get(revisionKey(subject.data.target));
+    if (merge && BigInt(merge.sequence) < BigInt(event.sequence)) {
+      return { ...subject.data, measurement_plan: merge.data.measurement_plan, first_merge_without_acceptance: true };
+    }
+    return subject.data;
+  };
+  const escapeEvents = [...present(context.signals, ['signal.received', 'signal.attributed']),
+    ...present(context.escapes, ['escape.recorded', 'escape.retracted'])];
   escapeEvents.sort((a, b) => {
     const difference = BigInt(a.sequence) - BigInt(b.sequence);
     return difference < 0n ? -1 : difference > 0n ? 1 : 0;
   });
-  for (const event of escapeEvents) applyEscapeEvent(activeEscapes, event);
-  const confirmed = [...activeEscapes.values()].map(data => ({
+  for (const event of escapeEvents) checkEscapeEvidence(event, evidence, resolveSubject);
+  assert.equal(evidence.pendingEffects.size, 0, 'Attribution must commit its required escape event');
+  const confirmed = [...evidence.escapes.values()].map(data => ({
     subject: data.unaccepted_delivery ?? byAcceptanceId.get(data.acceptance_id)?.data.target,
     observedAt: Date.parse(data.observed_at),
   }));
@@ -1740,6 +1873,8 @@ function checkGroupAcceptance(acceptance, context) {
     assert.equal(event.data.run_id, member.run_id);
     assert.deepEqual(event.data.target, member.target);
     assert.equal(event.data.accepted_by, acceptance.accepted_by);
+    assert.deepEqual(event.data.gates, ready.find(item => item.work_id === member.work_id).gates,
+      'Group acceptance must freeze each member’s verified gate outcomes');
     assert.equal(event.data.accepted_at, acceptance.accepted_at);
     assert(event.data.evidence_refs.includes(acceptance.integration_evidence.ref));
   }
@@ -2018,11 +2153,27 @@ function checkHeadChange(change, event) {
   assert.equal(event.commandid, change.commandId, 'Head change effects must share a command');
   return change.invalidations.size || change.reopen ? change : null;
 }
-function checkTrace(events) {
+const provenanceKey = (workId, runId, target) => JSON.stringify([workId, runId, targetKey(target)]);
+function checkTrace(events, prerequisites = new Map(), deliveredAuthoring = new Map()) {
   let state = null, revision = 0n, sequence = 0n, active = null, last = null, target = null, mergeFailure = false, closureFailure = null;
   let headChange = null, currentPlan = null;
-  const ids = new Set(), jobs = new Map(), steps = new Map(), deliveries = new Map(), acceptances = new Map(), escapes = new Map();
+  const ids = new Set(), jobs = new Map(), steps = new Map(), deliveries = new Map(), acceptances = new Map();
+  const evidence = { signals: new Map(), attributions: new Map(), escapes: new Map(), pendingEffects: new Set() };
+  const resolveSubject = data => {
+    if (data.acceptance_id) {
+      const acceptance = acceptances.get(data.acceptance_id);
+      if (!acceptance) return;
+      const merge = deliveries.get(acceptance.target.delivery_id)?.merge;
+      if (merge?.acceptance_id_at_merge === null && revisionKey(merge) === revisionKey(acceptance.target)) {
+        return { ...acceptance, measurement_plan: merge.measurement_plan, first_merge_without_acceptance: true };
+      }
+      return acceptance;
+    }
+    const merge = deliveries.get(data.unaccepted_delivery.delivery_id)?.merge;
+    if (merge?.acceptance_id_at_merge === null && revisionKey(merge) === revisionKey(data.unaccepted_delivery)) return merge;
+  };
   const runs = new Map(), gates = new Map(), effects = new Map(), humanGateEvents = [], humanAcceptances = [], touches = [];
+  const runStarts = new Map(), headAuthoring = new Map();
   const halts = new Map();
   const sourceAccess = new Map(), sourceInterruptions = new Set();
   const endedGrants = new Map(), bindingFences = new Map(), replacementGrants = new Map();
@@ -2036,6 +2187,41 @@ function checkTrace(events) {
   const workSourceId = events[0].data.source_binding_id;
   const workGroupId = events[0].data.interaction?.group_id;
   const dependencies = events[0].data.interaction?.depends_on ?? [];
+  const recordRevision = (data, runId) => {
+    const previous = headAuthoring.get(data.head_sha);
+    if (previous && data.authoring) assert.deepEqual(data.authoring, previous, 'Unchanged source head must preserve its authoring provenance');
+    const authoring = previous ?? data.authoring;
+    if (authoring) {
+      assert(runs.has(authoring.run_id), 'Authoring provenance must name a recorded producing run');
+      assert(authoring.step_ids.every(id => {
+        const step = steps.get(id);
+        return step?.closed && isAuthoringStep(step) && runStarts.get(step.run_id) <= runStarts.get(authoring.run_id);
+      }), 'Source provenance must cite completed authoring steps from the producing run or earlier runs');
+      assert([...steps].every(([id, step]) => step.source_head_sha !== data.head_sha || authoring.step_ids.includes(id)),
+        'Source provenance must retain every logged author of this head');
+      headAuthoring.set(data.head_sha, authoring);
+    }
+    const plan = runs.get(authoring?.run_id ?? runId)?.classification ?? currentPlan;
+    return { head: data.head_sha, observed_at: data.observed_at, authoring, measurement_plan: plan.measurement_plan };
+  };
+  const authorsFor = (target, runId) => {
+    const revision = deliveries.get(target.delivery_id)?.revisions.get(target.delivery_revision);
+    assert(revision?.head === target.head_sha && revision.authoring, 'Model review requires verified authoring provenance for the exact source revision');
+    const { authoring } = revision;
+    const local = authoring.step_ids.map(id => steps.get(id));
+    const contributingRuns = new Set([runId, authoring.run_id, ...local.map(step => step.run_id)]);
+    const authors = new Set(local);
+    for (const id of contributingRuns) {
+      for (const pin of runs.get(id).dependencies ?? []) {
+        const upstream = prerequisites.get(provenanceKey(pin.work_id, pin.run_id, pin.target));
+        assert(upstream?.factory_id === events[0].factoryid && upstream.delivered_at < runStarts.get(id),
+          'Reviewer needs verified authoring provenance for the exact pinned dependency');
+        for (const step of upstream.authors) authors.add(step);
+      }
+    }
+    for (const step of authors) step.used_as_review_evidence = true;
+    return [...authors];
+  };
   for (const event of events) {
     const data = event.data;
     assert(!ids.has(event.id), 'Duplicate event id'); ids.add(event.id);
@@ -2091,6 +2277,11 @@ function checkTrace(events) {
         checkCurrentHead(data.target, deliveries);
         assert.equal(data.target.plan_revision, currentPlan.plan_revision, 'Delivery must use the current plan');
         assert.equal(data.target.policy_version, currentPlan.policy_version, 'Delivery must use the current policy');
+        if (deliveries.get(data.target.delivery_id)?.revisions.get(data.target.delivery_revision)?.authoring) {
+          deliveredAuthoring.set(provenanceKey(workId, last.run_id, data.target), {
+            factory_id: event.factoryid, delivered_at: sequence, authors: authorsFor(data.target, last.run_id),
+          });
+        }
       }
       if (event.type === 'work.accepted') {
         assert.equal(Boolean(data.group_acceptance_id), Boolean(workGroupId),
@@ -2111,10 +2302,14 @@ function checkTrace(events) {
           assert.equal(classification.acceptance, 'policy', 'Policy acceptance is forbidden by the pinned human plan');
           assert.equal(event.principal, 'system', 'Automatic acceptance is an internal policy decision');
         }
-        for (const rule of classification.required_gates) {
+        const acceptedGates = classification.required_gates.map(rule => {
           const gate = gates.get(gateKey(data.run_id, target, rule.gate_id));
           assert(gate?.kind === rule.kind && ['pass', 'waived'].includes(gate.verdict), `Missing valid required gate ${rule.gate_id}`);
-        }
+          return { gate_id: rule.gate_id, kind: rule.kind, verdict: gate.verdict };
+        });
+        const gatesById = new Map(acceptedGates.map(gate => [gate.gate_id, gate]));
+        assert.deepEqual(data.gates, sortedStrings(gatesById.keys()).map(id => gatesById.get(id)),
+          'Acceptance must freeze exactly the required gate outcomes for its run and target');
         acceptances.set(data.acceptance_id, data);
       }
       if (event.type === 'work.reopened' && data.reason === 'delivery_changed') assert([...deliveries.values()].every(d => !d.merge), 'Merged delivery cannot reopen');
@@ -2215,6 +2410,7 @@ function checkTrace(events) {
         checkPinnedPlan(data, event.unitclass);
         assert.deepEqual(data.classification, currentPlan, 'Run must pin the latest recorded work plan');
         runs.set(event.runid, data);
+        runStarts.set(event.runid, sequence);
         active = { run_id: event.runid, attempt: data.attempt, status: 'running' };
         break;
       case 'run.interruption_requested':
@@ -2248,9 +2444,30 @@ function checkTrace(events) {
         assert(!fenced(), 'Run step cannot start behind a halt barrier');
         assert.equal(event.runid, active?.run_id); assert.equal(active.status, 'running');
         assert(!steps.has(data.step_id));
-        steps.set(data.step_id, { run_id: event.runid, agent_id: data.agent_id, closed: false }); break;
+        if (data.evaluation_gate_id) {
+          assert(runs.get(event.runid).classification.required_gates.some(gate => gate.gate_id === data.evaluation_gate_id && gate.kind === 'evaluation'),
+            'Evaluation step must name an evaluation gate of the pinned run plan');
+          assert(!gates.has(gateKey(event.runid, data.evaluation_target, data.evaluation_gate_id)),
+            'New evaluation steps cannot extend a recorded verdict');
+        }
+        steps.set(data.step_id, { run_id: event.runid, agent_id: data.agent_id, station: data.station,
+          evaluation_gate_id: data.evaluation_gate_id, evaluation_target: data.evaluation_target,
+          models: new Set(), closed: false }); break;
+      case 'usage.reported': {
+        const step = steps.get(data.step_id);
+        assert(step?.run_id === event.runid, 'Usage must name a step in the same run');
+        assert(!step.used_as_review_evidence || step.models.has(data.model), 'Late usage cannot change the models used as reviewer evidence');
+        step.models.add(data.model); break;
+      }
       case 'run.step_completed': {
-        const step = steps.get(data.step_id); assert(step && !step.closed); assert.equal(step.run_id, event.runid); step.closed = true; break;
+        const step = steps.get(data.step_id); assert(step && !step.closed); assert.equal(step.run_id, event.runid);
+        if (data.source_head_sha) {
+          assert(isAuthoringStep(step), 'Only authoring steps may publish a source output');
+          const published = headAuthoring.get(data.source_head_sha);
+          assert(!published || published.step_ids.includes(data.step_id), 'Late source output cannot change published authoring provenance');
+          step.source_head_sha = data.source_head_sha;
+        }
+        step.closed = true; break;
       }
       case 'job.requested':
         assert(!fenced(), 'Job cannot be requested behind a halt barrier');
@@ -2322,9 +2539,15 @@ function checkTrace(events) {
           assert(planned?.waivable && policy?.waivable, 'Waiver needs plan and policy authority');
           assert.equal(data.waived_verdict, gates.get(key)?.verdict ?? 'pending');
           if (data.waived_verdict === 'fail') assert(planned.waivable_after_failure && policy.waivable_after_failure);
+          assert.deepEqual(data.reviewer, gates.get(key)?.reviewer, 'Waiver must preserve any disclosure from the failed verdict');
+          assert.deepEqual(data.evaluation_step_ids, gates.get(key)?.evaluation_step_ids, 'Waiver must preserve any steps from the failed evaluation');
         }
         if (data.kind === 'tests' && data.verdict === 'pass') {
           checkTestEvidence(data, event.runid, run, jobs);
+        }
+        if (data.verdict !== 'waived') {
+          const evaluated = data.kind === 'evaluation' ? evaluationSteps(data, event.runid, planned, steps) : undefined;
+          if (data.reviewer) checkReviewerIndependence(data, event.runid, planned, steps, authorsFor(data.target, event.runid), evaluated);
         }
         gates.set(key, data);
         break;
@@ -2344,7 +2567,8 @@ function checkTrace(events) {
         break;
       case 'delivery.created':
         assert(!deliveries.has(data.delivery_id));
-        deliveries.set(data.delivery_id, { revision: data.delivery_revision, revisions: new Map([[data.delivery_revision, { head: data.head_sha }]]), merge: null });
+        deliveries.set(data.delivery_id, { revision: data.delivery_revision,
+          revisions: new Map([[data.delivery_revision, recordRevision(data, event.runid)]]), merge: null });
         break;
       case 'delivery.updated': {
         const delivery = deliveries.get(data.delivery_id); assert(delivery && !delivery.merge);
@@ -2352,7 +2576,7 @@ function checkTrace(events) {
         assert.equal(data.after_acceptance, state === 'accepted'); assert.equal(data.previous_revision, delivery.revision);
         assert.equal(data.delivery_revision, delivery.revision + 1);
         if (!terminalWork.has(state)) headChange = pendingHeadChange(event, state, delivery.revisions.get(delivery.revision).head, gates, target);
-        delivery.revisions.set(data.delivery_revision, { head: data.head_sha, observed_at: data.observed_at });
+        delivery.revisions.set(data.delivery_revision, recordRevision(data, event.runid));
         delivery.revision = data.delivery_revision;
         break;
       }
@@ -2366,6 +2590,7 @@ function checkTrace(events) {
         if (successor) assert(Date.parse(data.observed_at) < Date.parse(successor.observed_at), 'Historical merge must predate the successor source update');
         const prior = [...acceptances.values()].find(a => revisionKey(a.target) === revisionKey(data) && Date.parse(a.accepted_at) <= Date.parse(data.observed_at));
         assert.equal(data.acceptance_id_at_merge, prior?.acceptance_id ?? null, 'First merge uses observed_at and prior matching acceptance');
+        assert.deepEqual(data.measurement_plan, merged.measurement_plan, 'First merge must pin the plan of its exact source revision');
         if (!terminalWork.has(state)) {
           const canAcceptLater = !workGroupId && state === 'delivered' && target && revisionKey(target) === revisionKey(data);
           mergeFailure = !canAcceptLater;
@@ -2386,12 +2611,14 @@ function checkTrace(events) {
         }
         break;
       }
-      case 'escape.recorded': case 'escape.retracted': applyEscapeEvent(escapes, event); break;
+      case 'signal.received': case 'signal.attributed': case 'escape.recorded': case 'escape.retracted':
+        checkEscapeEvidence(event, evidence, resolveSubject); break;
     }
   }
   assert(!headChange, 'Head update must complete its invalidations and reopen within the command');
   assert(!closureFailure, 'Closed delivered candidate must fail the work in the closure command');
   assert(!mergeFailure, 'Early source application that prevents acceptance must end with merged_before_acceptance');
+  assert.equal(evidence.pendingEffects.size, 0, 'Attribution must commit its required escape event');
   for (const verdict of humanGateEvents) {
     const type = verdict.data.verdict === 'waived' ? 'waive' : verdict.data.verdict === 'pass' ? 'approve' : 'reject';
     const matching = touches.filter(touch => verdict.commandid && touch.commandid === verdict.commandid &&
@@ -2420,7 +2647,7 @@ function checkTrace(events) {
       { latest: delivery.revision, merged: delivery.merge?.delivery_revision ?? null }])),
     unaccepted_merges: unaccepted.length,
     eligible_acceptances: [...acceptances.values()].filter(a => !unaccepted.some(m => revisionKey(m) === revisionKey(a.target))).length,
-    unaccepted_escapes: unaccepted.filter(m => [...escapes.values()].some(e => {
+    unaccepted_escapes: unaccepted.filter(m => [...evidence.escapes.values()].some(e => {
       const subject = e.unaccepted_delivery ?? acceptances.get(e.acceptance_id)?.target;
       return subject && revisionKey(subject) === revisionKey(m);
     })).length,
@@ -2428,6 +2655,7 @@ function checkTrace(events) {
 }
 const lifecycle = await readJson('lifecycle-traces.json');
 assert.equal(new Set(lifecycle.traces.map(trace => trace.name)).size, lifecycle.traces.length);
+const provenanceByTrace = new Map();
 for (const trace of lifecycle.traces) {
   const shapes = () => { for (const event of trace.events) validate('Event', event); };
   if (!trace.valid && trace.invalid_stage === 'schema') {
@@ -2437,8 +2665,16 @@ for (const trace of lifecycle.traces) {
   // An order counterexample must first prove all its messages are valid wire shapes.
   assert.doesNotThrow(shapes, `${trace.name}: event shapes`);
   const run = () => {
-    const result = checkTrace(trace.events);
+    const prerequisites = new Map();
+    for (const name of trace.prerequisites ?? []) {
+      const evidence = provenanceByTrace.get(name);
+      assert(evidence, 'Prerequisite evidence must come from an earlier valid trace');
+      for (const [key, value] of evidence) prerequisites.set(key, value);
+    }
+    const deliveredAuthoring = new Map();
+    const result = checkTrace(trace.events, prerequisites, deliveredAuthoring);
     for (const [key, value] of Object.entries(trace.expected ?? {})) assert.deepEqual(result[key], value, key);
+    if (trace.valid && deliveredAuthoring.size) provenanceByTrace.set(trace.name, deliveredAuthoring);
   };
   if (trace.valid) assert.doesNotThrow(run, trace.name);
   else {

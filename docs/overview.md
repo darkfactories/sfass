@@ -21,7 +21,9 @@ Teams can host the factory and model inference independently, including running 
 their own infrastructure. The factory can run builds internally or delegate jobs to external
 runners. An independent scheduler can use ordinary intake for recurring work. MCP can expose
 approved tools and telemetry queries, while authorized observer reports supply runtime signals
-and coverage. [Factory boundaries](../rfcs/0001-sfaas.md#boundaries) · [External systems](../rfcs/0001-sfaas.md#external)
+and coverage. Those observers, and whoever confirms an escape, sit outside the factory: escapes are
+measured against the system of record, not the factory's own report. Reviewer-agent gates disclose
+whether they share a model with the agent that wrote the change. [Factory boundaries](../rfcs/0001-sfaas.md#boundaries) · [External systems](../rfcs/0001-sfaas.md#external)
 
 ## From sources to sessions
 

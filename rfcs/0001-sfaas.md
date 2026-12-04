@@ -2,7 +2,7 @@
 
 **Protocol version** v0.1  
 **Status** First public draft for comment  
-**Last updated** 2026-12-02
+**Last updated** 2026-12-04
 
 ## Abstract
 
@@ -206,7 +206,10 @@ intake gates are stated explicitly. Old run plans and prior acceptances are not 
 A snapshot MUST carry the complete latest classification, current_run_id and current_target
 (explicit null where absent), plus every run's pinned classification, policy and predecessor
 proof. Keep gate kind, verdict, evidence, waiver reason and job references. Keep each step's
-station, agent and status. Retain all live or unknown effects with their run_id, step_id and tool name. Earlier retained effects MAY omit the tool if it cannot be recovered.
+station, agent and status. Preserve source outputs, evaluation step assignments and recorded model
+sets used in retained verdicts. Preserve the current delivery's `authoring` record and include
+`authoring_history` for other revisions still used by a review, acceptance or dependency pin.
+Retain all live or unknown effects with their run_id, step_id and tool name. Earlier retained effects MAY omit the tool if it cannot be recovered.
 Every phase of agent.action carries the same effect_id, runid and step_id for that effect.
 Replay uses these identifiers to restore EffectState even when the same agent works on multiple
 steps in parallel. Do not infer this state from an expired classified event or the current
@@ -269,6 +272,53 @@ still matches the candidate. Unavailable source evidence prevents acceptance; ex
 before acceptance reopen delivered work when observed. Acceptance attests the exact revision observed at validation time. Future states of
 the external source are independent observations. Persist these checks and work.accepted in one serialized
 transaction; check-then-act races are nonconforming.
+
+Freeze `gates` in both `work.accepted` and its `Acceptance` record in that transaction. Include
+one entry per required gate of the accepted run's pinned plan with its `gate_id`, `kind` and actual
+`verdict` (`pass` or `waived`) for this exact target. Order entries by ascending ASCII gate ID.
+Group acceptance freezes the same entries independently for each member. Subsequent policy,
+delivery or verdict changes leave this record unchanged.
+
+A `reviewer_agent` pass or fail MUST carry a `reviewer` disclosure with the deciding
+`agent_id`, its `agent_config_hash`, the `step_ids` that contributed to the verdict and the
+exact set of `models` in those steps' `usage.reported` events. Every cited step MUST be a
+completed `review` step of that agent in the same run. Tests, policy and human verdicts omit
+this disclosure.
+
+Assign every step contributing to an `evaluation` to its pinned gate and exact target when the
+step starts, using `evaluation_gate_id` and `evaluation_target` on a `review` or `test` step.
+A pass or fail carries `evaluation_step_ids` with the complete set of finished assigned steps.
+The factory MUST restrict the evaluator's inputs to evidence represented by those steps. If any
+assigned step used a model, the verdict MUST carry `reviewer`. Report model calls made through tools
+or runners under the responsible evaluation step. A model call with unavailable usage evidence
+cannot support a model-free verdict. The disclosure's `step_ids` cover all model-using
+steps, its `models` are their exact logged model set, and the deciding agent must own one of
+those steps. A model-free evaluation omits `reviewer`. Both `reviewer_agent` and `evaluation`
+rules can pin a minimum `required_independence`. A pass requires at least that level, including
+model evidence when a minimum is set on an evaluation.
+
+Compare reviewer usage with the provenance of the exact source revision. An `implement` or
+`fix` step that produced a source revision records `source_head_sha` on `run.step_completed`.
+Before a delivery revision can support a model-backed verdict, its source head MUST have an
+`authoring` record in `delivery.created` or `delivery.updated`, verified against source history
+or the adapter's retained source artifact.
+Bind the proof reference and digest to the work, source and exact head. Identify the producing
+run and every completed local authoring step whose output contributed, including retained output
+from earlier runs. Exclude discarded output. A later review-only run uses the existing record for
+the same head. Republishing a known head in the same work item preserves its verified provenance.
+
+Include authoring provenance for the exact prerequisite targets pinned by the producing run,
+the contributing authoring runs and the reviewing run, following their pinned dependencies
+transitively. A missing source or prerequisite record makes model independence unverifiable and
+blocks a model-backed verdict. Finish the contributing steps and persist their model usage before
+publishing a verdict. Further usage reports MUST NOT introduce a previously absent model for their
+recorded evidence. Use stable identifiers for actual model versions across deployment aliases.
+
+Independence is `same_agent` when any evaluating agent also authored the target, `shared_model`
+when review and authoring share a recorded model version, and `separate_model` otherwise.
+`separate_model` establishes separation by recorded model version. Provider, model family,
+training lineage and organizational independence require separate evidence and remain open in §15.
+Escape measurement uses downstream evidence under §11.
 
 ```http
 POST /v0/work/wrk_4812/decision
@@ -354,7 +404,14 @@ extension attributes below.
     "verdict": "pass",
     "evidence_ref": "https://factory.example.com/evidence/ev_93",
     "evidence_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "decided_by": "agent:reviewer-1"
+    "decided_by": "agent:reviewer-1",
+    "reviewer": {
+      "agent_id": "reviewer-1",
+      "agent_config_hash": "sha256:5d1c0a3f8e2b47c69a0e1f3d2b4c6a8e0f1d3b5c7a9e1f3d5b7c9a1e3f5d7b9c",
+      "step_ids": ["step_review"],
+      "models": ["review-model-b"],
+      "independence": "separate_model"
+    }
   }
 }
 ```
@@ -420,7 +477,14 @@ replay boundary returns 410 cursor_expired, never a silently truncated log.
         "verdict": "pass",
         "evidence_ref": "https://factory.example.com/evidence/ev_93",
         "evidence_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-        "decided_by": "agent:reviewer-1"
+        "decided_by": "agent:reviewer-1",
+        "reviewer": {
+          "agent_id": "reviewer-1",
+          "agent_config_hash": "sha256:5d1c0a3f8e2b47c69a0e1f3d2b4c6a8e0f1d3b5c7a9e1f3d5b7c9a1e3f5d7b9c",
+          "step_ids": ["step_review"],
+          "models": ["review-model-b"],
+          "independence": "separate_model"
+        }
       }
     }
   ],
@@ -536,7 +600,7 @@ revision.
 | work.blocked | The first blocking escalation suspends running work. | escalation_id: Id; extensions?: Extensions |
 | work.unblocked | All blocking escalations have been answered and policy permits continuation. | resolved_escalation_ids: array; extensions?: Extensions |
 | work.delivered | A run completes with a candidate delivery, ready for acceptance. | target: EvidenceTarget; extensions?: Extensions |
-| work.accepted | All current gates permit acceptance of exactly this revision. A human acceptance shares its command with a verified human.touch naming the acceptance_id. Automatic acceptance requires the pinned plan to allow it. A delivery closed without merge cannot be accepted. | acceptance_id: Id; target: EvidenceTarget; accepted_by: AcceptanceActor; evidence_refs: array; accepted_at: Timestamp; extensions?: Extensions; measurement_plan: MeasurementPlan; run_id: Id |
+| work.accepted | All current gates permit acceptance of exactly this revision. Freeze the required gate outcomes. A human acceptance shares its command with a verified human.touch naming the acceptance_id. Automatic acceptance requires the pinned plan to allow it. A delivery closed without merge cannot be accepted. | acceptance_id: Id; target: EvidenceTarget; accepted_by: AcceptanceActor; evidence_refs: array; accepted_at: Timestamp; extensions?: Extensions; measurement_plan: MeasurementPlan; run_id: Id; gates: AcceptedGate[] |
 | work.reopened | A changed delivery, policy or prerequisite, or a rejected gate, reopens an execution cycle within its original budget. Confirmed downstream escapes create separately authorized repair work. | reason: delivery_changed \| policy_changed \| gate_rejected \| dependency_changed; dependency_work_id?: Id; extensions?: Extensions |
 | work.cancelled | Cancellation wins the serialized state transition; new effects are fenced. | cancelled_by: Actor; reason: string; remaining_effect_ids: array; extensions?: Extensions |
 | work.failed | The work cannot continue, including exhausted budgets, expired blocking questions or a terminally unsuccessful prerequisite. | reason: execution \| budget \| policy \| escalation_expired \| merged_before_acceptance \| delivery_closed \| dependency_failed \| source_access_reduced; dependency_work_id?: Id; source_binding_id?: Id; source_access_failure?: SourceAccessFailure; detail: string; runs_attempted: integer; extensions?: Extensions |
@@ -549,8 +613,8 @@ Attempts, waiting and terminal outcomes of the harness.
 | Type | Emitted when | Data |
 | --- | --- | --- |
 | run.started | An attempt begins under an immutable policy snapshot and pins the exact inputs from its prerequisites. | run_id: Id; attempt: integer; harness_version: string; agent_config_hash: Hash; policy_version: Id; base_sha: Sha; extensions?: Extensions; policy: Policy; classification: Classification; predecessor: value; dependencies?: array of WorkGroupTarget |
-| run.step_started | A step starts. | step_id: Id; station: plan \| implement \| test \| review \| fix \| deliver \| other; agent_id: Id; extensions?: Extensions |
-| run.step_completed | A step ends exactly once. | step_id: Id; outcome: success \| failure \| skipped \| cancelled; duration_ms: integer; summary: string; extensions?: Extensions |
+| run.step_started | A step starts. Steps assigned to an evaluation pin its gate and target. | step_id: Id; station: plan \| implement \| test \| review \| fix \| deliver \| other; agent_id: Id; extensions?: Extensions; evaluation_gate_id?: Id; evaluation_target?: EvidenceTarget |
+| run.step_completed | A step ends exactly once. An authoring step reports the source head it produced. | step_id: Id; outcome: success \| failure \| skipped \| cancelled; duration_ms: integer; summary: string; extensions?: Extensions; source_head_sha?: Sha |
 | run.completed | The attempt ends with a candidate revision. | target: EvidenceTarget; duration_ms: integer; extensions?: Extensions; quiesced_at: Timestamp |
 | run.failed | The attempt ends without a candidate. | reason: string; will_retry: boolean; extensions?: Extensions; quiesced_at: Timestamp |
 | run.interrupted | The interrupted attempt is confirmed quiescent: every step is closed and every job/tool effect is terminal. Only now may a successor start. | interruption: Interruption; quiesced_at: Timestamp; extensions?: Extensions |
@@ -584,7 +648,7 @@ Evidence and decisions are bound to an immutable target tuple.
 
 | Type | Emitted when | Data |
 | --- | --- | --- |
-| gate.evaluated | A gate records a verdict for an exact target. | gate_id: Id; target: EvidenceTarget; kind: tests \| evaluation \| reviewer_agent \| policy \| human; verdict: pass \| fail \| waived; evidence_ref: HttpsUri; evidence_hash: Hash; decided_by: Actor; extensions?: Extensions; job_ids?: array; reason?: string; waived_verdict?: pending \| fail |
+| gate.evaluated | A gate records a verdict for an exact target. | gate_id: Id; target: EvidenceTarget; kind: tests \| evaluation \| reviewer_agent \| policy \| human; verdict: pass \| fail \| waived; evidence_ref: HttpsUri; evidence_hash: Hash; decided_by: Actor; extensions?: Extensions; job_ids?: array; reason?: string; waived_verdict?: pending \| fail; reviewer?: ReviewerDisclosure; evaluation_step_ids?: Id[] |
 | gate.invalidated | A delivery, policy or prerequisite change invalidates prior verdicts before another acceptance. | gate_ids: array; previous_target: EvidenceTarget; reason: delivery_changed \| policy_changed \| gate_rejected \| plan_changed \| dependency_changed; extensions?: Extensions |
 
 ### 6.8 Escalations and human touches
@@ -603,8 +667,8 @@ Revisioned review deliveries. External application and deployment remain outside
 
 | Type | Emitted when | Data |
 | --- | --- | --- |
-| delivery.created | A change request or retained review artifact first exists. | delivery_id: Id; delivery_revision: integer; head_sha: Sha; source_binding_id: Id; branch?: string; base_sha: Sha; change_request_url: HttpsUri; provenance_ref: HttpsUri; extensions?: Extensions; change_request_kind?: ChangeRequestKind |
-| delivery.updated | The candidate head changes; prior gates and acceptance cannot be reused. observed_at records when the head changed at the source. Before acceptance, invalidate evidence for the old target and reopen a delivered candidate within the same command transaction. | delivery_id: Id; delivery_revision: integer; head_sha: Sha; previous_revision: integer; reason: string; extensions?: Extensions; after_acceptance: boolean; observed_at: Timestamp |
+| delivery.created | A change request or retained review artifact first exists. | delivery_id: Id; delivery_revision: integer; head_sha: Sha; source_binding_id: Id; branch?: string; base_sha: Sha; change_request_url: HttpsUri; provenance_ref: HttpsUri; extensions?: Extensions; change_request_kind?: ChangeRequestKind; authoring?: AuthoringProvenance |
+| delivery.updated | The candidate head changes; prior gates and acceptance cannot be reused. observed_at records when the head changed at the source. Before acceptance, invalidate evidence for the old target and reopen a delivered candidate within the same command transaction. | delivery_id: Id; delivery_revision: integer; head_sha: Sha; previous_revision: integer; reason: string; extensions?: Extensions; after_acceptance: boolean; observed_at: Timestamp; authoring?: AuthoringProvenance |
 | delivery.merged | An authorized client reports the first external application of a known revision; acceptance_id_at_merge and the pinned measurement plan fix its cohort classification permanently. The merge may name a retained historical revision if it precedes the source change that replaced it. | delivery_id: Id; delivery_revision: integer; head_sha: Sha; merged_by: Actor; merge_commit: Sha; observed_at: Timestamp; ref: HttpsUri; extensions?: Extensions; acceptance_id_at_merge: value; measurement_plan: MeasurementPlan |
 | delivery.closed | Verified closure without merge of the latest revision and head. Closing the work’s delivered candidate emits work.failed with reason delivery_closed in the same command; any existing acceptance is preserved. | delivery_id: Id; delivery_revision: integer; head_sha: Sha; closed_by: Actor; observed_at: Timestamp; ref: HttpsUri; extensions?: Extensions |
 
@@ -615,8 +679,8 @@ Signals, attributable escapes and observation coverage are separate facts.
 | Type | Emitted when | Data |
 | --- | --- | --- |
 | signal.received | Downstream evidence is recorded, without assuming it proves an escape. | signal_id: Id; external_id: string; kind: revert \| corrective_change \| incident \| reopen \| deploy_failed; acceptance_id?: Id; observed_at: Timestamp; ref: HttpsUri; summary: string; extensions?: Extensions; unaccepted_delivery?: DeliveryRef |
-| signal.attributed | An authorized attribution decision confirms or dismisses a signal; later decisions supersede earlier ones. | signal_id: Id; acceptance_id?: Id; attribution_revision: Counter; verdict: confirmed \| dismissed; reason: string; evidence_refs: array; decided_by: Actor; extensions?: Extensions; unaccepted_delivery?: DeliveryRef |
-| escape.recorded | A confirmed attribution identifies a defective accepted revision; signals do not create extra numerator units. | acceptance_id?: Id; signal_id: Id; target: EvidenceTarget; gate_ids: array; observed_at: Timestamp; extensions?: Extensions; unaccepted_delivery?: DeliveryRef |
+| signal.attributed | An authorized attribution decision confirms or dismisses a signal; later decisions supersede earlier ones. | signal_id: Id; acceptance_id?: Id; attribution_revision: Counter; verdict: confirmed \| dismissed; reason: string; evidence_refs: array; decided_by: ExternalActor; extensions?: Extensions; unaccepted_delivery?: DeliveryRef |
+| escape.recorded | A confirmed external attribution identifies a defective accepted or first-merged revision. The event names the attribution in causationid. | acceptance_id?: Id; signal_id: Id; target: EvidenceTarget; gate_ids: array; observed_at: Timestamp; extensions?: Extensions; unaccepted_delivery?: DeliveryRef |
 | escape.retracted | Attribution correction removes a previously confirmed escape from this signal. A report edition removes the prior confirmation when the retraction is in its cutoff. | acceptance_id?: Id; signal_id: Id; reason: string; extensions?: Extensions; unaccepted_delivery?: DeliveryRef |
 | observation.reported | An authorized observer reports downstream or human-input coverage; explicit supersession preserves its audit history. | source_binding_id?: Id; from: Timestamp; through: Timestamp; kinds: array; status: complete \| partial \| unknown; evidence_ref: HttpsUri; coverage_type: downstream \| human_input; unit_classes: array; supersedes_observation_id?: Id; profile_id: Id; profile_version: Id; human_inputs: array; observation_id: Id; extensions?: Extensions |
 
@@ -816,7 +880,9 @@ permits waiving its rejection. A plan may require human acceptance under a polic
 automatic acceptance. A human-only policy MUST NOT be relaxed to permit automatic acceptance. A
 tests gate MUST pin at least one required_test_spec_hashes digest. A plan may add test
 specifications but MUST preserve every digest required by the pinned policy for that gate. Other
-gate kinds omit this field. JobState preserves each job's kind and spec_hash for verification
+gate kinds omit this field. A plan may raise a reviewer or evaluation gate's required_independence
+but MUST NOT lower or remove the level set by the pinned policy. Only reviewer_agent and evaluation
+gates carry this field. JobState preserves each job's kind and spec_hash for verification
 after snapshot recovery.
 
 Publish work.plan_updated with the new complete classification and the minimum of all limits
@@ -878,8 +944,11 @@ interruption or halt barrier. Verify the target as for an approval; a stale targ
 stale_target. /decision does not accept a waiver payload.
 
 Record gate.evaluated with verdict waived, waived_verdict (pending or fail), the human
-decided_by, reason and evidence digest, together with human.touch of type waive. A waived tests
-gate may have no passed job; it MUST NOT be described as a pass. Policy cannot issue a silent
+decided_by, reason and evidence digest, together with human.touch of type waive. A pending waiver
+MUST omit `reviewer` and `evaluation_step_ids`. A waiver of a failed verdict MUST preserve any
+reviewer disclosure and evaluation step list from that verdict verbatim. Snapshots preserve the
+same rule for current and invalidated waivers.
+A waived tests gate may have no passed job. It MUST NOT be described as a pass. Policy cannot issue a silent
 waiver. A new target or plan invalidates the waiver along with other verdicts; no waiver
 survives a revision change. Invalidated gate snapshots preserve previous_verdict; a previously
 waived tests gate does not invent job results just because it is now invalidated. Snapshot gate
@@ -2377,17 +2446,35 @@ control.
 
 ### 9.3 Deploy, runtime and monitoring
 
-An authorized client or observer reports a revert, failed deploy or incident linked to a
-delivery through `/v0/signals`. The factory may also query a monitoring backend for context
-during authorized work (§9.5). Each signal names exactly one subject — an immutable
-acceptance_id or, for code merged without acceptance, an unaccepted_delivery (delivery_id and
-delivery_revision) — and an external_id deduplicated per authenticated observer. A reporter
-reads its own signals with signals:read. An authorized attribution principal confirms or
-dismisses it through the signal attribution endpoint; the factory MUST NOT silently grade its
-own output. A corrected decision emits signal.attributed again and, when it withdraws an active
-confirmation, escape.retracted for the same signal and subject. A new confirmation or
-reconfirmation after retraction emits escape.recorded. Repeating an active confirmation does not
-emit another record. Acceptance remains immutable. Remediation uses explicitly authorized repair
+An observer assigned in the subject's pinned MeasurementPlan reports a downstream signal through
+`/v0/signals`. Each signal names exactly one subject, an immutable `acceptance_id` or an
+`unaccepted_delivery` identifying the revision first merged without acceptance. Deduplicate
+`external_id` per authenticated observer. Verify `ref`, `external_id`, `kind` and `observed_at`
+against the original record in an operator-approved source, deployment, issue or monitoring system.
+A reporter can read its own signals with `signals:read`. The factory can query monitoring and
+suggest links to deliveries as context (§9.5).
+
+Downstream observers and the principals permitted to attribute signals MUST be clients or humans
+outside the factory. Client policy sets `attribution_principals` in the MeasurementPlan. Bind a
+signal to the applicable plan at receipt. If a first merge without acceptance is already known,
+use its plan even when the signal names a later acceptance. A first merge observed after signal
+receipt leaves the signal's pinned authority intact. Require membership in that pinned list,
+resource assignment and `signals:attribute` before accepting a decision. A client decision's
+`decided_by` equals its authenticated principal. For a
+human decision through a client, require both identities in the pinned list and verify the human
+decision through the trusted gateway under §12.1. In either case emit `signal.attributed` with the actual authenticated `principal`
+and with `actor` equal to `decided_by`. A confirmation MUST cite the original `signal.received`
+`ref` in `evidence_refs` and verify that the evidence links the defect to the exact accepted or
+first-merged revision. Authorization failures return 403. Evidence that fails verification
+returns 409 `unverified_signal_evidence`.
+
+Advance `attribution_revision` with every decision, including corrections. A new confirmation or
+a reconfirmation after dismissal emits `escape.recorded` with the signal's original `observed_at`
+and the exact evidence target. Dismissing an active confirmation emits `escape.retracted` for the
+same signal and subject. Write the attribution and its required escape event atomically. The
+escape event follows that attribution in sequence, shares its `commandid` and durable record time,
+and names the attribution event in `causationid`. Repeating a confirmation while it is active
+emits no additional escape event. Acceptance remains immutable. Remediation uses explicitly authorized repair
 work (§7.3). Multiple signals for the same accepted revision count once. Unrelated later work
 and already terminal items are not reopened. Coverage is reported separately through
 /v0/observations; a failed deployment alone is evidence, not proof of a code defect.
@@ -2474,15 +2561,16 @@ incomplete.
 | Usage per accepted unit | Non-overlapping usage_id deltas across all runs, including failures and reopens; divide by distinct accepted work items in the stated work cohort | Report unsuccessful work and costs by currency; missing usage is unknown |
 | Halt time | Matching halt_requested → halted by operation_id; incomplete outcomes and outstanding effects reported separately | Only a fully quiescent scope contributes a successful halt duration |
 
-The descriptor publishes immutable MeasurementProfile definitions; the per-class policy selects
-a MeasurementPlan with one profile and the exact downstream_observers and human_observers
-responsible for evidence. Classification, each run and each acceptance pin the complete plan.
+The descriptor publishes immutable MeasurementProfile definitions. The per-class client policy
+selects a MeasurementPlan with one profile, the exact `downstream_observers` and `human_observers`
+responsible for evidence, and the `attribution_principals` who may confirm or dismiss signals.
+Classification, each run, each acceptance and the first-merge record pin the applicable plan.
 The acceptance's measurement_plan MUST equal that of its accepted run; its target identifies
 that run's plan_revision. The default profile software-quality / 1 requires all five core
 downstream signal kinds and every human touch type listed in the schema, with 30-day follow-up.
 Factories MUST publish and support it; custom profiles use another identity or version. The same
-profile ID/version MUST always have identical content. Policy changes do not rewrite previously
-accepted work's profile or observation assignments.
+profile ID/version MUST always have identical content. Policy changes leave previously recorded
+measurement plans and attribution assignments unchanged.
 
 For the 30-day rate, exclude revisions whose first merge has acceptance_id_at_merge null,
 including revisions later accepted. Then choose acceptances in [cohort_start, cohort_end), with
@@ -2501,22 +2589,31 @@ attribution, retraction or merge, issue a restatement with a later cutoff and pr
 source observation timestamp. Select the work.accepted and delivery.merged events recorded by
 the cutoff before deriving either cohort. A late merge cannot reclassify an acceptance in an
 earlier edition. A receipt, acceptance record or merge record by itself cannot establish when it
-entered the log. In factory sequence order, apply only escape.recorded and escape.retracted
-events recorded by the cutoff. The latest confirmation still active for each signal contributes
-to the count for its revision. A retraction removes that signal from the edition without
+entered the log. In factory sequence order, check each `escape.recorded` and `escape.retracted`
+against its original `signal.received` and the matching external `signal.attributed` under §9.3.
+Use only evidence recorded by the cutoff. A complete report requires the supporting events,
+including any escape event required by an attribution. The latest confirmation still active for
+each signal contributes to the count for its revision. A retraction removes that signal without
 removing the revision from its cohort. A later reconfirmation can restore it in a subsequent
 edition. Every report declares source_binding_ids and publishes unaccepted_merge_refs,
 unaccepted_merged_count and unaccepted_merged_escaped_count. The count equals the number of
 distinct listed revisions first merged in [cohort_start, cohort_end) with acceptance_id_at_merge
 null, using the merge's pinned measurement plan and the same class and repository scope. The
 report's measurement_plan MUST match the pinned plan of every accepted revision and every first
-merge without acceptance in the report. Match the exact profile definition and both observer
-memberships. Observer list order is immaterial. If the class, repositories and cohort dates
+merge without acceptance in the report. Match the exact profile definition, both observer lists
+and the attribution roster by membership. List order is immaterial. If the class, repositories and cohort dates
 include multiple plans, publish separate reports scoped to each pinned plan, with their own
 counts and coverage. State the plan partition when presenting all results for that scope. For
 their escaped count, follow each revision in [merged_at, merged_at + 30 days), with the same
 maturity and coverage requirements. Disclose immature and uncovered unaccepted merges alongside
 the report; a zero confirmed count under incomplete observation cannot claim zero defects.
+For an accepted revision, `escape.recorded.gate_ids` MUST equal the gate IDs in the referenced
+acceptance's ordered `gates` record, including passes and waivers. Use an empty list for a first
+merge without acceptance, including when a later acceptance is already known. If that first merge
+is observed after the escape was recorded, keep the original event and omit the revision from
+acceptance gate breakdowns in subsequent report editions. A breakdown SHOULD distinguish passes
+from waivers and show reviewer or evaluation model separation using the bound verdict. A model
+separation label describes the checked model versions and their recorded provenance.
 Normalize every escape subject to its delivery revision, including signals originally naming a
 later acceptance_id, and count each revision once. Late acceptance and delayed merge observation
 cannot move it into the primary accepted cohort or erase its disclosed escape. Retractions
@@ -2548,7 +2645,9 @@ outside that window do not affect it. Human-input coverage must include external
 and factory operators. Factory-wide touches break every affected class interval; idle time is
 not unattended production. Report both active processing time and the containing wall-clock
 interval, with start/end bounds. Count asserted human touches conservatively; their uncertainty
-cannot improve an autonomy score. A human-input report has kinds empty and an explicit
+cannot improve an autonomy score. Present duration based solely on factory operator evidence as
+**operator-attested** and identify the observation scope. External corroboration remains open in
+§15. A human-input report has kinds empty and an explicit
 human_inputs list; a downstream report has human_inputs empty. For comparable 30-day escape
 reports use the MetricReport shape, including measurement_plan, source_binding_ids and
 observation bounds. A zero denominator or incomplete coverage forces escape_rate null and status
@@ -2654,12 +2753,16 @@ examples and positive/negative fixtures. It checks test evidence against pinned 
 specifications, invalidation and reopening before acceptance, discovery scopes, repair subjects
 and HTTP errors, delayed historical merges, closure without merge, tool effect ownership, runner
 revision binding and halt ordering, plan and acceptance authority, and pinned observation coverage
-as of the cutoff. It also checks dependency cycles, retry pins, source registration, ref selections
-multi-source session pagination, grant assignment, credential recovery, grant replacement, grant revocation, source removal, batch grant replacement and mixed source change previews. Every lifecycle trace contains full CloudEvents and is schema-validated before
+as of the cutoff. It also checks authoring provenance across attempts and pinned dependencies,
+frozen gate outcomes, attribution authority and model-graded evaluations. It checks dependency
+cycles, retry pins, source registration, ref selections, multi-source session pagination, grant
+assignment, credential recovery, grant replacement, grant revocation, source removal, batch grant
+replacement and mixed source change previews. Every lifecycle trace contains full CloudEvents and is schema-validated before
 order assertions against the published transition table. Traces use envelope runid and the
 actual RunPredecessor proof, distinguish runner timeout from quiescence, and permit downstream
-signals, attributions and escape corrections after acceptance. They check only the declared
-specimen for one work item. Authorization, race handling and actual remote quiescence still
+signals, attributions and escape corrections after acceptance. They check the declared work
+specimen and any supplied prerequisite traces. Source evidence authenticity, authorization,
+race handling and actual remote quiescence still
 require behavioral testing by implementers. This release intentionally contains no reference
 factory or client.
 
@@ -2710,6 +2813,14 @@ acceptance-criteria counts are candidates.
 **Context portability.** What a factory learns about a codebase is valuable. Whether and how it
 can be exported when a client moves work to another factory is open.
 
+**Corroborating unattended duration.** v0.1 permits operator-attested human-input coverage.
+Whether a comparable unattended-duration claim should require an external observer and how to
+represent that attestation in a machine-readable report remain open.
+
+**Model provenance beyond version identifiers.** `separate_model` compares recorded model
+versions. Whether provider, model family or training lineage should have separate disclosure
+requirements, and what evidence would verify those claims, remain open.
+
 **Beyond code.** The same shape — intent in, accepted output out, a complete event log — could
 describe other virtual dark factories. This version is limited to software.
 
@@ -2727,6 +2838,7 @@ cannot redefine core types, gates or states.
 | --- | --- | --- |
 | v0.1 | 2026-12-01 | First public draft: CloudEvents catalogue, HTTP commands, recovery, lifecycle, halts, revision-bound evidence, human decisions, repair work and pinned observers. Factory hosting and inference are disclosed separately. MCP integrations and externally scheduled work use the existing lifecycle. Includes schemas and contract fixtures. |
 | v0.1 | 2026-12-02 | Adds paginated work discovery, multi-workspace sessions, grouped acceptance and dependency pins in the optional interaction profile. Defines source adapter revision keys, review artifacts and the optional source management profile. |
+| v0.1 | 2026-12-04 | Binds reviewer and model-graded evaluation disclosures to verified source provenance across runs and dependencies. Freezes gate outcomes at acceptance, pins external attribution authorities and checks downstream evidence against the system of record. |
 
 <a name="sources"></a>
 

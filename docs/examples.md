@@ -1602,6 +1602,9 @@ SFaaS-Version: 0.1
             "human_observers": [
               "client:ui",
               "operator:audit"
+            ],
+            "attribution_principals": [
+              "client:quality"
             ]
           }
         }
@@ -1690,6 +1693,9 @@ SFaaS-Version: 0.1
           "human_observers": [
             "client:ui",
             "operator:audit"
+          ],
+          "attribution_principals": [
+            "client:quality"
           ]
         }
       },
@@ -1796,6 +1802,9 @@ SFaaS-Version: 0.1
               "human_observers": [
                 "client:ui",
                 "operator:audit"
+              ],
+              "attribution_principals": [
+                "client:quality"
               ]
             }
           }
@@ -1854,6 +1863,9 @@ SFaaS-Version: 0.1
         "human_observers": [
           "client:ui",
           "operator:audit"
+        ],
+        "attribution_principals": [
+          "client:quality"
         ]
       }
     },
@@ -1940,6 +1952,11 @@ Idempotency-Key: repair4812_unaccepted
 <details>
 <summary>First merge, later acceptance and preserved escape disclosure</summary>
 
+The pinned observer reports the incident from monitoring. The external quality client can
+attribute it because its identity is in the first merge’s pinned measurement plan. The escape
+cites the attribution through `causationid` and keeps the signal time. Its `gate_ids` remain
+empty because the revision was first merged without acceptance.
+
 ```json
 {
   "merges": [
@@ -2000,6 +2017,9 @@ Idempotency-Key: repair4812_unaccepted
           "human_observers": [
             "client:ui",
             "operator:audit"
+          ],
+          "attribution_principals": [
+            "client:quality"
           ]
         },
         "observed_at": "2026-10-01T10:00:00Z",
@@ -2075,9 +2095,83 @@ Idempotency-Key: repair4812_unaccepted
           "human_observers": [
             "client:ui",
             "operator:audit"
+          ],
+          "attribution_principals": [
+            "client:quality"
           ]
         },
-        "run_id": "run_2"
+        "run_id": "run_2",
+        "gates": [
+          {
+            "gate_id": "review-agent",
+            "kind": "reviewer_agent",
+            "verdict": "pass"
+          }
+        ]
+      }
+    }
+  ],
+  "signals": [
+    {
+      "specversion": "1.0",
+      "id": "evt_signal_received",
+      "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+      "type": "signal.received",
+      "time": "2026-10-01T11:00:00Z",
+      "subject": "wrk_4812",
+      "datacontenttype": "application/json",
+      "sfaasversion": "0.1",
+      "factoryid": "fct_4A8P",
+      "sequence": "18398",
+      "workid": "wrk_4812",
+      "workrevision": "28",
+      "unitclass": "U1",
+      "actor": "client:monitoring",
+      "principal": "client:monitoring",
+      "commandid": "cmd_signal_received",
+      "data": {
+        "unaccepted_delivery": {
+          "delivery_id": "dlv_4812",
+          "delivery_revision": 1
+        },
+        "signal_id": "sig_unaccepted",
+        "external_id": "incident_1",
+        "kind": "incident",
+        "observed_at": "2026-10-01T11:00:00Z",
+        "ref": "https://monitor.example.com/incidents/1",
+        "summary": "The incident system recorded an application regression."
+      }
+    },
+    {
+      "specversion": "1.0",
+      "id": "evt_signal_decision_1",
+      "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+      "type": "signal.attributed",
+      "time": "2026-10-01T11:00:00Z",
+      "subject": "wrk_4812",
+      "datacontenttype": "application/json",
+      "sfaasversion": "0.1",
+      "factoryid": "fct_4A8P",
+      "sequence": "18399",
+      "workid": "wrk_4812",
+      "workrevision": "29",
+      "unitclass": "U1",
+      "actor": "client:quality",
+      "principal": "client:quality",
+      "commandid": "cmd_signal_decision_1",
+      "data": {
+        "unaccepted_delivery": {
+          "delivery_id": "dlv_4812",
+          "delivery_revision": 1
+        },
+        "signal_id": "sig_unaccepted",
+        "attribution_revision": "1",
+        "verdict": "confirmed",
+        "reason": "The incident record links the regression to the revision.",
+        "evidence_refs": [
+          "https://monitor.example.com/incidents/1"
+        ],
+        "decided_by": "client:quality"
       }
     }
   ],
@@ -2097,7 +2191,7 @@ Idempotency-Key: repair4812_unaccepted
       "workrevision": "30",
       "runid": "run_2",
       "unitclass": "U1",
-      "actor": "agent:reviewer-1",
+      "actor": "client:quality",
       "principal": "system",
       "data": {
         "signal_id": "sig_unaccepted",
@@ -2115,7 +2209,9 @@ Idempotency-Key: repair4812_unaccepted
           "delivery_id": "dlv_4812",
           "delivery_revision": 1
         }
-      }
+      },
+      "commandid": "cmd_signal_decision_1",
+      "causationid": "evt_signal_decision_1"
     }
   ],
   "report": {
@@ -2155,6 +2251,9 @@ Idempotency-Key: repair4812_unaccepted
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
     "cohort_start": "2026-10-01T00:00:00Z",
@@ -2429,6 +2528,9 @@ Each report edition uses corrections recorded by its observation cutoff.
         "human_observers": [
           "client:ui",
           "operator:audit"
+        ],
+        "attribution_principals": [
+          "client:quality"
         ]
       }
     },
@@ -2482,6 +2584,9 @@ Each report edition uses corrections recorded by its observation cutoff.
         "human_observers": [
           "client:ui",
           "operator:audit"
+        ],
+        "attribution_principals": [
+          "client:quality"
         ]
       },
       "merged_at": "2026-10-01T10:00:07Z"
@@ -2615,6 +2720,96 @@ Idempotency-Key: waive4812_revision1
     "subject": "human:reviewer",
     "authenticated_at": "2026-12-01T09:15:00Z",
     "attestation_ref": "https://client.example.com/audit/decision_1"
+  }
+}
+```
+
+The resulting verdict identifies a waiver of a pending gate. The factory records the verified
+human decision and its `human.touch` without a `reviewer` field. A waiver after failure instead
+preserves any disclosure from the failed verdict. This excerpt shows the distinction.
+
+```json
+{
+  "gate_id": "review-agent",
+  "kind": "reviewer_agent",
+  "verdict": "waived",
+  "waived_verdict": "pending",
+  "decided_by": "human:reviewer"
+}
+```
+
+</details>
+
+<details>
+<summary>Reviewer independence from logged model usage</summary>
+
+The delivery record binds the exact source head to the authoring step. An attempt that reviews
+the same head reuses this evidence, including authors of its pinned dependencies. In this example,
+the logged review model version differs from the authoring model version. The evaluated change can
+pass a gate requiring `separate_model`. A model-graded evaluation also lists every assigned step
+in `evaluation_step_ids` and discloses its model-using steps. See the [complete traces](../lifecycle-traces.json).
+
+```json
+{
+  "head_sha": "cccccccccccccccccccccccccccccccccccccccc",
+  "authoring": {
+    "run_id": "run_1",
+    "step_ids": [
+      "step_implement"
+    ],
+    "evidence_ref": "https://source.example.com/provenance/source-revision-1",
+    "evidence_hash": "sha256:5555555555555555555555555555555555555555555555555555555555555555"
+  },
+  "usage": [
+    {
+      "step_id": "step_implement",
+      "model": "author-model-a"
+    },
+    {
+      "step_id": "step_review",
+      "model": "review-model-b"
+    }
+  ],
+  "reviewer": {
+    "agent_id": "reviewer-1",
+    "agent_config_hash": "sha256:5d1c0a3f8e2b47c69a0e1f3d2b4c6a8e0f1d3b5c7a9e1f3d5b7c9a1e3f5d7b9c",
+    "models": [
+      "review-model-b"
+    ],
+    "independence": "separate_model",
+    "step_ids": [
+      "step_review"
+    ]
+  },
+  "evaluation": {
+    "gate_id": "review-agent",
+    "target": {
+      "delivery_id": "dlv_trace",
+      "delivery_revision": 1,
+      "head_sha": "cccccccccccccccccccccccccccccccccccccccc",
+      "acceptance_criteria_hash": "sha256:7fa5adf495772a30e17ac1ae9d156c3b034c5aa15ac8ef514de8a7277cde774b",
+      "policy_version": "pol_3",
+      "plan_revision": "1"
+    },
+    "kind": "evaluation",
+    "verdict": "pass",
+    "evidence_ref": "https://factory.example.com/evidence/review",
+    "evidence_hash": "sha256:5d1c0a3f8e2b47c69a0e1f3d2b4c6a8e0f1d3b5c7a9e1f3d5b7c9a1e3f5d7b9c",
+    "decided_by": "agent:reviewer-1",
+    "reviewer": {
+      "agent_id": "reviewer-1",
+      "agent_config_hash": "sha256:5d1c0a3f8e2b47c69a0e1f3d2b4c6a8e0f1d3b5c7a9e1f3d5b7c9a1e3f5d7b9c",
+      "models": [
+        "review-model-b"
+      ],
+      "independence": "separate_model",
+      "step_ids": [
+        "step_review"
+      ]
+    },
+    "evaluation_step_ids": [
+      "step_review"
+    ]
   }
 }
 ```
@@ -2886,9 +3081,19 @@ Idempotency-Key: waive4812_revision1
         "human_observers": [
           "client:ui",
           "operator:audit"
+        ],
+        "attribution_principals": [
+          "client:quality"
         ]
       },
-      "run_id": "run_1"
+      "run_id": "run_1",
+      "gates": [
+        {
+          "gate_id": "human-review",
+          "kind": "human",
+          "verdict": "pass"
+        }
+      ]
     },
     "commandid": "cmd_accept_trace"
   },
@@ -3522,6 +3727,9 @@ Idempotency-Key: daily_release_errors_2026_12_01
         "human_observers": [
           "client:ui",
           "operator:audit"
+        ],
+        "attribution_principals": [
+          "client:quality"
         ]
       },
       "observed_at": "2026-10-01T10:00:00Z",
@@ -3566,6 +3774,9 @@ Idempotency-Key: daily_release_errors_2026_12_01
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
     "cohort_start": "2026-10-01T00:00:00Z",
@@ -3623,6 +3834,9 @@ Idempotency-Key: daily_release_errors_2026_12_01
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
     "cohort_start": "2026-10-01T00:00:00Z",
@@ -3656,8 +3870,108 @@ Idempotency-Key: daily_release_errors_2026_12_01
 <details>
 <summary>An escape retraction updates the count at the report cutoff</summary>
 
+The pinned external quality client corrects its confirmation. The dismissal and the retraction
+share one command and record time. A report edition includes both events at the cutoff and keeps
+the first-merge disclosure.
+
 ```json
 {
+  "signal_events": [
+    {
+      "specversion": "1.0",
+      "id": "evt_signal_received",
+      "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+      "type": "signal.received",
+      "time": "2026-10-01T11:00:00Z",
+      "subject": "wrk_4812",
+      "datacontenttype": "application/json",
+      "sfaasversion": "0.1",
+      "factoryid": "fct_4A8P",
+      "sequence": "18398",
+      "workid": "wrk_4812",
+      "workrevision": "28",
+      "unitclass": "U1",
+      "actor": "client:monitoring",
+      "principal": "client:monitoring",
+      "commandid": "cmd_signal_received",
+      "data": {
+        "unaccepted_delivery": {
+          "delivery_id": "dlv_4812",
+          "delivery_revision": 1
+        },
+        "signal_id": "sig_unaccepted",
+        "external_id": "incident_1",
+        "kind": "incident",
+        "observed_at": "2026-10-01T11:00:00Z",
+        "ref": "https://monitor.example.com/incidents/1",
+        "summary": "The incident system recorded an application regression."
+      }
+    },
+    {
+      "specversion": "1.0",
+      "id": "evt_signal_decision_1",
+      "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+      "type": "signal.attributed",
+      "time": "2026-10-01T11:00:00Z",
+      "subject": "wrk_4812",
+      "datacontenttype": "application/json",
+      "sfaasversion": "0.1",
+      "factoryid": "fct_4A8P",
+      "sequence": "18399",
+      "workid": "wrk_4812",
+      "workrevision": "29",
+      "unitclass": "U1",
+      "actor": "client:quality",
+      "principal": "client:quality",
+      "commandid": "cmd_signal_decision_1",
+      "data": {
+        "unaccepted_delivery": {
+          "delivery_id": "dlv_4812",
+          "delivery_revision": 1
+        },
+        "signal_id": "sig_unaccepted",
+        "attribution_revision": "1",
+        "verdict": "confirmed",
+        "reason": "The incident record links the regression to the revision.",
+        "evidence_refs": [
+          "https://monitor.example.com/incidents/1"
+        ],
+        "decided_by": "client:quality"
+      }
+    },
+    {
+      "specversion": "1.0",
+      "id": "evt_signal_decision_2",
+      "source": "urn:uuid:6d9248ea-f7e7-49ca-8f66-87beaa754104",
+      "type": "signal.attributed",
+      "time": "2026-10-03T00:00:00Z",
+      "subject": "wrk_4812",
+      "datacontenttype": "application/json",
+      "sfaasversion": "0.1",
+      "factoryid": "fct_4A8P",
+      "sequence": "18403",
+      "workid": "wrk_4812",
+      "workrevision": "32",
+      "unitclass": "U1",
+      "actor": "client:quality",
+      "principal": "client:quality",
+      "commandid": "cmd_signal_decision_2",
+      "data": {
+        "unaccepted_delivery": {
+          "delivery_id": "dlv_4812",
+          "delivery_revision": 1
+        },
+        "signal_id": "sig_unaccepted",
+        "attribution_revision": "2",
+        "verdict": "dismissed",
+        "reason": "The incident record was corrected.",
+        "evidence_refs": [
+          "https://monitor.example.com/incidents/1"
+        ],
+        "decided_by": "client:quality"
+      }
+    }
+  ],
   "escape_events": [
     {
       "specversion": "1.0",
@@ -3674,7 +3988,7 @@ Idempotency-Key: daily_release_errors_2026_12_01
       "workrevision": "30",
       "runid": "run_2",
       "unitclass": "U1",
-      "actor": "agent:reviewer-1",
+      "actor": "client:quality",
       "principal": "system",
       "data": {
         "signal_id": "sig_unaccepted",
@@ -3692,7 +4006,9 @@ Idempotency-Key: daily_release_errors_2026_12_01
           "delivery_id": "dlv_4812",
           "delivery_revision": 1
         }
-      }
+      },
+      "commandid": "cmd_signal_decision_1",
+      "causationid": "evt_signal_decision_1"
     },
     {
       "specversion": "1.0",
@@ -3704,12 +4020,12 @@ Idempotency-Key: daily_release_errors_2026_12_01
       "datacontenttype": "application/json",
       "sfaasversion": "0.1",
       "factoryid": "fct_4A8P",
-      "sequence": "18402",
+      "sequence": "18404",
       "workid": "wrk_4812",
-      "workrevision": "32",
+      "workrevision": "33",
       "runid": "run_2",
       "unitclass": "U1",
-      "actor": "agent:reviewer-1",
+      "actor": "client:quality",
       "principal": "system",
       "data": {
         "signal_id": "sig_unaccepted",
@@ -3718,7 +4034,9 @@ Idempotency-Key: daily_release_errors_2026_12_01
           "delivery_revision": 1
         },
         "reason": "Corrected attribution found an unrelated incident"
-      }
+      },
+      "commandid": "cmd_signal_decision_2",
+      "causationid": "evt_signal_decision_2"
     }
   ],
   "report": {
@@ -3758,6 +4076,9 @@ Idempotency-Key: daily_release_errors_2026_12_01
       "human_observers": [
         "client:ui",
         "operator:audit"
+      ],
+      "attribution_principals": [
+        "client:quality"
       ]
     },
     "cohort_start": "2026-10-01T00:00:00Z",
@@ -3829,6 +4150,9 @@ Idempotency-Key: daily_release_errors_2026_12_01
     "human_observers": [
       "client:ui",
       "operator:audit"
+    ],
+    "attribution_principals": [
+      "client:quality"
     ]
   },
   "cohort_start": "2026-10-01T00:00:00Z",

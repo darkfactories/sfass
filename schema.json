@@ -98,6 +98,11 @@
       "type": "string",
       "pattern": "^(agent|human|client|runner|operator|policy):[A-Za-z0-9_.:-]+$|^system$"
     },
+    "ExternalActor": {
+      "type": "string",
+      "pattern": "^(client|human):[A-Za-z0-9_.:-]+$",
+      "description": "A principal outside the factory: a client system or a human. Factory agents, operators, policies and system identities cannot report downstream evidence or attribute escapes."
+    },
     "UnitClass": {
       "type": "string",
       "enum": [
@@ -243,6 +248,14 @@
           "minItems": 1,
           "uniqueItems": true,
           "description": "For tests only: digests of the exact job specification bytes required by this gate. A run plan preserves all policy digests and may add requirements."
+        },
+        "required_independence": {
+          "type": "string",
+          "enum": [
+            "shared_model",
+            "separate_model"
+          ],
+          "description": "For reviewer_agent or evaluation gates only. A passing verdict must disclose at least this independence. An evaluation without model evidence cannot pass when a minimum is set."
         }
       },
       "required": [
@@ -314,8 +327,75 @@
               ]
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "reviewer_agent",
+                  "evaluation"
+                ]
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "required_independence"
+              ]
+            }
+          }
         }
       ]
+    },
+    "ReviewerDisclosure": {
+      "type": "object",
+      "description": "Deciding agent and model usage of the verdict, compared with verified authoring provenance for the exact target.",
+      "properties": {
+        "agent_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "agent_config_hash": {
+          "$ref": "#/$defs/Hash"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Exact set of model identifiers logged in usage.reported for the cited steps."
+        },
+        "independence": {
+          "type": "string",
+          "enum": [
+            "same_agent",
+            "shared_model",
+            "separate_model"
+          ],
+          "description": "same_agent: a reviewer also authored the target. shared_model: review and authoring share a logged model version. separate_model: no logged model version is shared. These labels do not establish model lineage or provider independence."
+        },
+        "step_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Completed model-using review or evaluation steps contributing to this verdict."
+        }
+      },
+      "required": [
+        "agent_id",
+        "agent_config_hash",
+        "step_ids",
+        "models",
+        "independence"
+      ],
+      "additionalProperties": false
     },
     "ClassPolicy": {
       "type": "object",
@@ -992,7 +1072,8 @@
           "$ref": "#/$defs/Timestamp"
         },
         "ref": {
-          "$ref": "#/$defs/HttpsUri"
+          "$ref": "#/$defs/HttpsUri",
+          "description": "Reference to the verified original record in an operator-approved source, deployment, issue or monitoring system."
         },
         "summary": {
           "type": "string",
@@ -1047,7 +1128,8 @@
             "$ref": "#/$defs/HttpsUri"
           },
           "minItems": 1,
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Evidence for the decision. A confirmation includes the original signal reference from the operator-approved system of record."
         },
         "human_context": {
           "$ref": "#/$defs/HumanContext"
@@ -2280,6 +2362,14 @@
         "group_acceptance_id": {
           "$ref": "#/$defs/Id",
           "description": "Set when this acceptance is granted atomically with the other work in its group."
+        },
+        "gates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AcceptedGate"
+          },
+          "uniqueItems": true,
+          "description": "Frozen outcomes of all required gates for the accepted run and target, in ascending ASCII gate ID order."
         }
       },
       "required": [
@@ -2289,7 +2379,8 @@
         "evidence_refs",
         "accepted_at",
         "measurement_plan",
-        "run_id"
+        "run_id",
+        "gates"
       ],
       "additionalProperties": false,
       "allOf": [
@@ -2793,6 +2884,14 @@
         },
         "extensions": {
           "$ref": "#/$defs/Extensions"
+        },
+        "evaluation_gate_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Pinned evaluation gate that owns this review or test step."
+        },
+        "evaluation_target": {
+          "$ref": "#/$defs/EvidenceTarget",
+          "description": "Exact target graded by the assigned evaluation step."
         }
       },
       "required": [
@@ -2800,7 +2899,34 @@
         "station",
         "agent_id"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "evaluation_gate_id"
+            ]
+          },
+          "then": {
+            "properties": {
+              "station": {
+                "enum": [
+                  "review",
+                  "test"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "dependentRequired": {
+        "evaluation_gate_id": [
+          "evaluation_target"
+        ],
+        "evaluation_target": [
+          "evaluation_gate_id"
+        ]
+      }
     },
     "run_step_started": {
       "allOf": [
@@ -2859,6 +2985,10 @@
         },
         "extensions": {
           "$ref": "#/$defs/Extensions"
+        },
+        "source_head_sha": {
+          "$ref": "#/$defs/Sha",
+          "description": "Source revision produced by this implement or fix step, if it produced a source revision."
         }
       },
       "required": [
@@ -3166,7 +3296,7 @@
         "model": {
           "type": "string",
           "minLength": 1,
-          "description": "Identifier of the model used for the reported delta, including self-hosted inference."
+          "description": "Stable identifier of the actual model version, including self-hosted inference. Different deployment aliases for the same model version use the same identifier."
         },
         "input_tokens": {
           "type": "integer",
@@ -3632,6 +3762,18 @@
             "fail"
           ],
           "description": "The verdict the waiver replaced: pending (no verdict yet) or fail (only for a gate with waivable_after_failure)."
+        },
+        "reviewer": {
+          "$ref": "#/$defs/ReviewerDisclosure"
+        },
+        "evaluation_step_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "All completed steps assigned to the evaluation, including model-free steps."
         }
       },
       "required": [
@@ -3704,6 +3846,9 @@
               ]
             }
           }
+        },
+        {
+          "$ref": "#/$defs/ReviewerGateDisclosure"
         }
       ]
     },
@@ -4135,6 +4280,9 @@
         },
         "change_request_kind": {
           "$ref": "#/$defs/ChangeRequestKind"
+        },
+        "authoring": {
+          "$ref": "#/$defs/AuthoringProvenance"
         }
       },
       "required": [
@@ -4212,6 +4360,9 @@
         "observed_at": {
           "$ref": "#/$defs/Timestamp",
           "description": "The time the head changed at the source, used to order a subsequently reported historical merge."
+        },
+        "authoring": {
+          "$ref": "#/$defs/AuthoringProvenance"
         }
       },
       "required": [
@@ -4437,7 +4588,8 @@
           "$ref": "#/$defs/Timestamp"
         },
         "ref": {
-          "$ref": "#/$defs/HttpsUri"
+          "$ref": "#/$defs/HttpsUri",
+          "description": "Reference to the verified original record in an operator-approved source, deployment, issue or monitoring system."
         },
         "summary": {
           "type": "string",
@@ -4489,6 +4641,9 @@
             },
             "data": {
               "$ref": "#/$defs/signal_receivedData"
+            },
+            "principal": {
+              "$ref": "#/$defs/ExternalActor"
             }
           },
           "required": [
@@ -4496,7 +4651,8 @@
             "data",
             "workid",
             "workrevision",
-            "unitclass"
+            "unitclass",
+            "commandid"
           ]
         }
       ],
@@ -4535,10 +4691,12 @@
             "$ref": "#/$defs/HttpsUri"
           },
           "minItems": 1,
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Evidence for the decision. A confirmation includes the original signal reference from the operator-approved system of record."
         },
         "decided_by": {
-          "$ref": "#/$defs/Actor"
+          "$ref": "#/$defs/ExternalActor",
+          "description": "The attribution principal. The factory never confirms or dismisses escapes against its own output."
         },
         "extensions": {
           "$ref": "#/$defs/Extensions"
@@ -4586,6 +4744,9 @@
             },
             "data": {
               "$ref": "#/$defs/signal_attributedData"
+            },
+            "principal": {
+              "$ref": "#/$defs/ExternalActor"
             }
           },
           "required": [
@@ -4593,7 +4754,8 @@
             "data",
             "workid",
             "workrevision",
-            "unitclass"
+            "unitclass",
+            "commandid"
           ]
         }
       ],
@@ -4677,13 +4839,15 @@
             "data",
             "workid",
             "workrevision",
-            "unitclass"
+            "unitclass",
+            "commandid",
+            "causationid"
           ]
         }
       ],
       "x-event-type": "escape.recorded",
       "x-group": "signal",
-      "description": "A confirmed attribution identifies a defective accepted revision; signals do not create extra numerator units.",
+      "description": "A confirmed external attribution identifies a defective accepted or first-merged revision. causationid names the confirmation in the same command.",
       "x-work-scoped": true,
       "x-run-scoped": false
     },
@@ -4749,13 +4913,15 @@
             "data",
             "workid",
             "workrevision",
-            "unitclass"
+            "unitclass",
+            "commandid",
+            "causationid"
           ]
         }
       ],
       "x-event-type": "escape.retracted",
       "x-group": "signal",
-      "description": "Attribution correction removes a previously confirmed escape from this signal. A report edition removes the prior confirmation when the retraction is in its cutoff.",
+      "description": "A corrected external attribution clears the active escape. causationid names the dismissal in the same command.",
       "x-work-scoped": true,
       "x-run-scoped": false
     },
@@ -5752,6 +5918,14 @@
         "group_acceptance_id": {
           "$ref": "#/$defs/Id",
           "description": "Set when this acceptance is granted atomically with the other work in its group."
+        },
+        "gates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AcceptedGate"
+          },
+          "uniqueItems": true,
+          "description": "Frozen outcomes of all required gates for the accepted run and target, in ascending ASCII gate ID order."
         }
       },
       "required": [
@@ -5761,7 +5935,8 @@
         "accepted_by",
         "evidence_refs",
         "measurement_plan",
-        "run_id"
+        "run_id",
+        "gates"
       ],
       "additionalProperties": false,
       "allOf": [
@@ -5842,6 +6017,27 @@
               },
               "agent_id": {
                 "$ref": "#/$defs/Id"
+              },
+              "evaluation_gate_id": {
+                "$ref": "#/$defs/Id",
+                "description": "Pinned evaluation gate that owns this review or test step."
+              },
+              "evaluation_target": {
+                "$ref": "#/$defs/EvidenceTarget",
+                "description": "Exact target graded by the assigned evaluation step."
+              },
+              "models": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "uniqueItems": true,
+                "description": "Recorded usage model versions retained for authoring or evaluation provenance."
+              },
+              "source_head_sha": {
+                "$ref": "#/$defs/Sha",
+                "description": "Source revision produced by this implement or fix step, if it produced a source revision."
               }
             },
             "required": [
@@ -5850,7 +6046,15 @@
               "station",
               "agent_id"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "dependentRequired": {
+              "evaluation_gate_id": [
+                "evaluation_target"
+              ],
+              "evaluation_target": [
+                "evaluation_gate_id"
+              ]
+            }
           },
           "minItems": 0,
           "uniqueItems": true
@@ -6261,6 +6465,18 @@
             "fail"
           ],
           "description": "The verdict the waiver replaced: pending (no verdict yet) or fail (only for a gate with waivable_after_failure)."
+        },
+        "reviewer": {
+          "$ref": "#/$defs/ReviewerDisclosure"
+        },
+        "evaluation_step_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "All completed steps assigned to the evaluation, including model-free steps."
         }
       },
       "required": [
@@ -6390,6 +6606,9 @@
               ]
             }
           }
+        },
+        {
+          "$ref": "#/$defs/ReviewerGateDisclosure"
         }
       ]
     },
@@ -6471,6 +6690,35 @@
         },
         "change_request_kind": {
           "$ref": "#/$defs/ChangeRequestKind"
+        },
+        "authoring": {
+          "$ref": "#/$defs/AuthoringProvenance"
+        },
+        "authoring_history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "delivery_revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "head_sha": {
+                "$ref": "#/$defs/Sha"
+              },
+              "authoring": {
+                "$ref": "#/$defs/AuthoringProvenance"
+              }
+            },
+            "required": [
+              "delivery_revision",
+              "head_sha",
+              "authoring"
+            ],
+            "additionalProperties": false
+          },
+          "uniqueItems": true,
+          "description": "Historical proof retained for previous source revisions still used by a review, acceptance or dependency pin."
         }
       },
       "required": [
@@ -7822,10 +8070,11 @@
         "downstream_observers": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Actor"
+            "$ref": "#/$defs/ExternalActor"
           },
           "minItems": 1,
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Principals that report downstream signals and coverage. They must sit outside the factory."
         },
         "human_observers": {
           "type": "array",
@@ -7834,12 +8083,22 @@
           },
           "minItems": 1,
           "uniqueItems": true
+        },
+        "attribution_principals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExternalActor"
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Outside attribution authorities selected by client policy and pinned to the subject."
         }
       },
       "required": [
         "profile",
         "downstream_observers",
-        "human_observers"
+        "human_observers",
+        "attribution_principals"
       ],
       "additionalProperties": false
     },
@@ -13515,6 +13774,182 @@
         "status",
         "sequence",
         "sources"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewerGateDisclosure": {
+      "description": "Reviewer disclosure rules shared by gate verdict events and snapshot state.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "reviewer_agent"
+              }
+            },
+            "not": {
+              "properties": {
+                "waived_verdict": {
+                  "const": "pending"
+                }
+              },
+              "required": [
+                "waived_verdict"
+              ]
+            }
+          },
+          "then": {
+            "required": [
+              "reviewer"
+            ]
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "properties": {
+                  "waived_verdict": {
+                    "const": "pending"
+                  }
+                },
+                "required": [
+                  "waived_verdict"
+                ]
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "tests",
+                      "policy",
+                      "human"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "reviewer"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "reviewer"
+            ],
+            "not": {
+              "required": [
+                "waived_verdict"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "decided_by": {
+                "type": "string",
+                "pattern": "^agent:[A-Za-z0-9_.:-]+$"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "evaluation"
+              }
+            },
+            "not": {
+              "properties": {
+                "waived_verdict": {
+                  "const": "pending"
+                }
+              },
+              "required": [
+                "waived_verdict"
+              ]
+            }
+          },
+          "then": {
+            "required": [
+              "evaluation_step_ids"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "evaluation_step_ids"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "AcceptedGate": {
+      "type": "object",
+      "properties": {
+        "gate_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "tests",
+            "evaluation",
+            "reviewer_agent",
+            "policy",
+            "human"
+          ]
+        },
+        "verdict": {
+          "enum": [
+            "pass",
+            "waived"
+          ]
+        }
+      },
+      "required": [
+        "gate_id",
+        "kind",
+        "verdict"
+      ],
+      "additionalProperties": false
+    },
+    "AuthoringProvenance": {
+      "type": "object",
+      "description": "Verified authoring inputs for this exact source revision. Missing provenance leaves model independence unverifiable.",
+      "properties": {
+        "run_id": {
+          "$ref": "#/$defs/Id",
+          "description": "Producing run for this revision, even if it reused previous output."
+        },
+        "step_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "minItems": 0,
+          "uniqueItems": true,
+          "description": "All contributing implement and fix steps of this work, including earlier runs."
+        },
+        "evidence_ref": {
+          "$ref": "#/$defs/HttpsUri"
+        },
+        "evidence_hash": {
+          "$ref": "#/$defs/Hash"
+        }
+      },
+      "required": [
+        "run_id",
+        "step_ids",
+        "evidence_ref",
+        "evidence_hash"
       ],
       "additionalProperties": false
     }
